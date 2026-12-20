@@ -180,11 +180,7 @@ class Reader(private val ctx: Context) {
                         _state.value = _state.value.copy(notice = "Voice server unavailable — using the built-in voice")
                         e.synth(text, speed)
                     }
-                    val pause = when {
-                        doc.paras[u.para].kind == Para.Kind.TITLE -> 0.9f
-                        u.endsPara -> 0.45f
-                        else -> 0.08f
-                    }
+                    val pause = pauseAfter(doc, u)
                     pcm = pcm.copyOf(pcm.size + (e.sampleRate * pause / speed).toInt())
                     chunks.send(Chunk(i, pcm, e.sampleRate))
                 }
@@ -236,6 +232,20 @@ class Reader(private val ctx: Context) {
                     producer.cancel()
                 }
             }
+        }
+    }
+
+    /** Silence after an utterance, by context — natural pacing regardless of the voice's own trimming. */
+    private fun pauseAfter(doc: Doc, u: Utterance): Float {
+        val kind = doc.paras[u.para].kind
+        val end = u.text.trimEnd('"', '”', '’', '\'', ')', ']', ' ').lastOrNull()
+        return when {
+            kind == Para.Kind.TITLE -> 1.0f
+            u.endsPara && (kind == Para.Kind.HEADING) -> 0.75f
+            u.endsPara -> 0.6f
+            end == '?' || end == '!' -> 0.38f
+            end == '.' || end == '…' -> 0.3f
+            else -> 0.12f // clause break inside a long sentence
         }
     }
 
