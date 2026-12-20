@@ -48,12 +48,12 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 28.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(30.dp),
+        contentPadding = PaddingValues(top = 22.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         item {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 56.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Wordmark()
@@ -73,17 +73,17 @@ fun HomeScreen(
         }
         itemsIndexed(model.rows, key = { _, r -> r.title }) { rowIndex, row ->
             Column {
-                Text(row.title, style = Type.rowTitle, modifier = Modifier.padding(start = 56.dp, bottom = 14.dp))
+                Text(row.title, style = Type.rowTitle, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
                 val err = row.error.value
                 if (row.items.isEmpty()) {
                     Text(
                         err ?: "Loading…", style = Type.meta,
-                        modifier = Modifier.padding(start = 56.dp).height(200.dp)
+                        modifier = Modifier.padding(start = 48.dp).height(160.dp)
                     )
                 } else {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 56.dp),
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        contentPadding = PaddingValues(horizontal = 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         itemsIndexed(row.items, key = { _, it -> it.id }) { i, item ->
                             FeedCard(
@@ -111,14 +111,14 @@ fun NowReadingBar(onOpen: () -> Unit) {
     val s by reader.state.collectAsState()
     val doc = s.doc ?: return
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 56.dp)
-            .background(Palette.panel, RoundedCornerShape(12.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 48.dp)
+            .background(Palette.panel, RoundedCornerShape(12.dp)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         AsyncImage(
             model = doc.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(width = 96.dp, height = 54.dp).background(Palette.panelHi, RoundedCornerShape(6.dp))
+            modifier = Modifier.size(width = 80.dp, height = 45.dp).background(Palette.panelHi, RoundedCornerShape(6.dp))
         )
         Column(Modifier.weight(1f)) {
             Text(

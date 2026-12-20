@@ -23,12 +23,12 @@ object Palette {
 
 object Type {
     val serif = FontFamily.Serif
-    val display = TextStyle(fontFamily = serif, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 48.sp, color = Palette.text)
-    val rowTitle = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = Palette.text, letterSpacing = 0.5.sp)
-    val cardTitle = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 19.sp, color = Palette.text)
-    val meta = TextStyle(fontSize = 13.sp, color = Palette.textDim)
-    val body = TextStyle(fontFamily = serif, fontSize = 25.sp, lineHeight = 40.sp, color = Palette.text)
-    val heading = TextStyle(fontFamily = serif, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 40.sp, color = Palette.text)
+    val display = TextStyle(fontFamily = serif, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, color = Palette.text)
+    val rowTitle = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Palette.text, letterSpacing = 0.5.sp)
+    val cardTitle = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 16.sp, color = Palette.text)
+    val meta = TextStyle(fontSize = 11.sp, color = Palette.textDim)
+    val body = TextStyle(fontFamily = serif, fontSize = 20.sp, lineHeight = 32.sp, color = Palette.text)
+    val heading = TextStyle(fontFamily = serif, fontWeight = FontWeight.Bold, fontSize = 23.sp, lineHeight = 30.sp, color = Palette.text)
 }
 
 @Composable

@@ -49,11 +49,11 @@ fun PairScreen(onDone: () -> Unit, onSkip: () -> Unit) {
     }
 
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 64.dp),
+        Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(72.dp),
+        horizontalArrangement = Arrangement.spacedBy(56.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Wordmark()
             Spacer(Modifier.height(8.dp))
             Text(
@@ -77,9 +77,9 @@ fun PairScreen(onDone: () -> Unit, onSkip: () -> Unit) {
                 )
                 PairServer.Step.DONE -> listOf("Loading your Fronts…")
             }
-            lines.forEach { Text(it, style = Type.body.copy(fontSize = 22.sp, lineHeight = 32.sp, color = Palette.textDim)) }
-            st.message?.let { Text(it, style = Type.body.copy(fontSize = 20.sp, color = Palette.ember)) }
-            Spacer(Modifier.height(18.dp))
+            lines.forEach { Text(it, style = Type.body.copy(fontSize = 16.sp, lineHeight = 23.sp, color = Palette.textDim)) }
+            st.message?.let { Text(it, style = Type.body.copy(fontSize = 15.sp, color = Palette.ember)) }
+            Spacer(Modifier.height(8.dp))
             Pill("Browse without signing in", modifier = Modifier.focusRequester(skip), onClick = onSkip)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -87,13 +87,13 @@ fun PairScreen(onDone: () -> Unit, onSkip: () -> Unit) {
                 Text("Connect the TV to your network to sign in.", style = Type.body)
             } else {
                 val bmp = remember(url) { qr(url, 600) }
-                Box(Modifier.background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(16.dp)).padding(18.dp)) {
-                    Image(bmp.asImageBitmap(), null, Modifier.size(320.dp), filterQuality = FilterQuality.None)
+                Box(Modifier.background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                    Image(bmp.asImageBitmap(), null, Modifier.size(230.dp), filterQuality = FilterQuality.None)
                 }
-                Text(url.substringBefore("?"), style = Type.meta.copy(fontSize = 16.sp))
+                Text(url.substringBefore("?"), style = Type.meta.copy(fontSize = 13.sp))
                 Text(
                     if (st.phoneSeen) "Phone connected ✓" else "Waiting for your phone…",
-                    style = Type.meta.copy(fontSize = 16.sp, color = if (st.phoneSeen) Palette.amber else Palette.textFaint)
+                    style = Type.meta.copy(fontSize = 13.sp, color = if (st.phoneSeen) Palette.amber else Palette.textFaint)
                 )
             }
             Spacer(Modifier.width(1.dp))

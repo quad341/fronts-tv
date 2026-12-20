@@ -35,8 +35,8 @@ fun SettingsScreen(onSignIn: () -> Unit) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 96.dp, vertical = 64.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(horizontal = 64.dp, vertical = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text("Account", style = Type.display) }
         item {
@@ -47,7 +47,7 @@ fun SettingsScreen(onSignIn: () -> Unit) {
                     acct.entitled == false -> "Signed in as ${acct.email} · no Insider plan"
                     else -> "Signed in as ${acct.email}"
                 },
-                style = Type.body.copy(fontSize = 22.sp, color = Palette.textDim)
+                style = Type.body.copy(fontSize = 17.sp, color = Palette.textDim)
             )
         }
         item {
@@ -59,7 +59,7 @@ fun SettingsScreen(onSignIn: () -> Unit) {
                 }
             }
         }
-        item { Text("Reading voice", style = Type.heading, modifier = Modifier.padding(top = 28.dp)) }
+        item { Text("Reading voice", style = Type.heading, modifier = Modifier.padding(top = 18.dp)) }
         if (voices.isEmpty()) item { Text("No voices installed.", style = Type.meta) }
         items(voices, key = { it.id }) { v ->
             Pill(
@@ -71,7 +71,7 @@ fun SettingsScreen(onSignIn: () -> Unit) {
         item {
             Text(
                 "Fronts TV is an unofficial app. Articles are read by an on-device voice; nothing you read is sent anywhere else.",
-                style = Type.meta.copy(fontSize = 14.sp, color = Palette.textFaint), modifier = Modifier.padding(top = 36.dp)
+                style = Type.meta.copy(fontSize = 12.sp, color = Palette.textFaint), modifier = Modifier.padding(top = 24.dp)
             )
         }
     }

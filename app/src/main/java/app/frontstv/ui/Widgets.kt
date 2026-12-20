@@ -42,7 +42,7 @@ private val cardShape = RoundedCornerShape(10.dp)
 @Composable
 fun FeedCard(item: FeedItem, modifier: Modifier = Modifier, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(modifier.width(300.dp)) {
+    Column(modifier.width(232.dp)) {
         Card(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -81,7 +81,7 @@ fun FeedCard(item: FeedItem, modifier: Modifier = Modifier, onFocus: () -> Unit 
         Text(
             item.title, style = Type.cardTitle.copy(color = if (focused) Palette.text else Palette.textDim),
             maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 10.dp, start = 2.dp, end = 2.dp).height(40.dp)
+            modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp).height(34.dp)
         )
     }
 }
@@ -96,14 +96,14 @@ fun Pill(text: String, modifier: Modifier = Modifier, selected: Boolean = false,
             focusedContainerColor = Palette.amber,
             focusedContentColor = Color(0xFF111111),
         ),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
 }
 
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("FRONTS", style = Type.display.copy(fontSize = 26.sp, letterSpacing = 4.sp, lineHeight = 30.sp))
+        Text("FRONTS", style = Type.display.copy(fontSize = 20.sp, letterSpacing = 4.sp, lineHeight = 24.sp))
         Text("TV", style = Type.meta.copy(color = Palette.amber, fontWeight = FontWeight.Bold, letterSpacing = 3.sp))
     }
 }

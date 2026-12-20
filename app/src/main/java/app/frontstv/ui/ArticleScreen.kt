@@ -46,7 +46,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -133,19 +135,31 @@ fun ReadingScreen(doc: Doc) {
     // Follow the voice unless the user is browsing with the D-pad.
     var follow by remember { mutableStateOf(true) }
     val curPara = doc.utterances.getOrNull(utt)?.para ?: -1
-    LaunchedEffect(curPara, follow) {
-        if (follow && curPara >= 0) {
-            val vp = list.layoutInfo.viewportSize.height
-            list.animateScrollToItem(curPara + HEADER_ITEMS, scrollOffset = -(vp * 0.32f).toInt())
-        }
+    // Line-level follow: the active paragraph reports its text layout, and we keep the line
+    // being spoken about a third of the way down the screen, scrolling as each line starts.
+    var activeLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val density = LocalDensity.current
+    val activeU = doc.utterances.getOrNull(utt)
+    val spokenChar = activeU?.let { u ->
+        val prefix = if (doc.paras[u.para].kind == Para.Kind.LIST) 3 else 0
+        prefix + u.range.first + ((u.range.last - u.range.first + 1) * frac).toInt()
+    } ?: 0
+    val layout = activeLayout?.takeIf { activeU != null }
+    val line = layout?.let { runCatching { it.getLineForOffset(spokenChar.coerceIn(0, it.layoutInput.text.length)) }.getOrNull() } ?: 0
+    LaunchedEffect(curPara, line, follow, layout != null) {
+        if (!follow || curPara < 0) return@LaunchedEffect
+        val vp = list.layoutInfo.viewportSize.height
+        val padTop = with(density) { 8.dp.toPx() }
+        val lineTop = layout?.getLineTop(line) ?: 0f
+        list.animateScrollToItem(curPara + HEADER_ITEMS, scrollOffset = (padTop + lineTop - vp * 0.34f).toInt())
     }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
 
     Row(Modifier.fillMaxSize()) {
         // Left rail: artwork + controls.
         Column(
-            Modifier.width(420.dp).fillMaxHeight().background(Palette.panel).padding(36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.width(300.dp).fillMaxHeight().background(Palette.panel).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AsyncImage(
                 model = doc.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
@@ -161,7 +175,7 @@ fun ReadingScreen(doc: Doc) {
                     s.playing -> "Reading aloud"
                     else -> "Paused"
                 },
-                style = Type.meta.copy(color = Palette.amber, fontSize = 15.sp)
+                style = Type.meta.copy(color = Palette.amber, fontSize = 13.sp)
             )
             ProgressLine(if (doc.utterances.isEmpty()) 0f else ((utt.coerceAtLeast(0) + frac) / doc.utterances.size))
             Spacer(Modifier.height(6.dp))
@@ -185,7 +199,7 @@ fun ReadingScreen(doc: Doc) {
             Spacer(Modifier.weight(1f))
             Text(
                 "▲▼ browse · OK reads from there · ⏯ on the remote pauses · Back leaves",
-                style = Type.meta.copy(color = Palette.textFaint, fontSize = 12.sp)
+                style = Type.meta.copy(color = Palette.textFaint, fontSize = 10.sp)
             )
         }
 
@@ -196,11 +210,11 @@ fun ReadingScreen(doc: Doc) {
                 if (it.type == KeyEventType.KeyDown && (it.key == Key.DirectionUp || it.key == Key.DirectionDown)) follow = false
                 false
             },
-            contentPadding = PaddingValues(start = 72.dp, end = 96.dp, top = 56.dp, bottom = 400.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(start = 44.dp, end = 56.dp, top = 40.dp, bottom = 300.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Text(doc.byline?.let { "By $it" } ?: "Fronts", style = Type.meta.copy(fontSize = 16.sp))
+                Text(doc.byline?.let { "By $it" } ?: "Fronts", style = Type.meta.copy(fontSize = 13.sp))
             }
             itemsIndexed(doc.paras, key = { i, _ -> i }) { i, p ->
                 ParagraphView(
@@ -209,6 +223,7 @@ fun ReadingScreen(doc: Doc) {
                     sweep = frac,
                     state = when { curPara < 0 -> 0; i < curPara -> -1; i > curPara -> 1; else -> 0 },
                     onClick = { follow = true; reader.play(doc, doc.firstUtteranceOf(i)) },
+                    onLayout = { if (curPara == i) activeLayout = it },
                 )
             }
         }
@@ -234,6 +249,7 @@ private fun ParagraphView(
     sweep: Float,
     state: Int, // -1 already read, 0 current/idle, 1 upcoming
     onClick: () -> Unit,
+    onLayout: (TextLayoutResult) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -260,7 +276,7 @@ private fun ParagraphView(
     Box(
         Modifier
             .fillMaxWidth()
-            .widthIn(max = 1100.dp)
+            .widthIn(max = 760.dp)
             .then(if (focused) Modifier.border(2.dp, Palette.amber.copy(alpha = 0.7f), RoundedCornerShape(10.dp)) else Modifier)
             .then(if (activeUtt != null) Modifier.background(Color(0x0FFFFFFF), RoundedCornerShape(10.dp)) else Modifier)
             .focusable(interactionSource = interaction)
@@ -269,12 +285,15 @@ private fun ParagraphView(
                     onClick(); true
                 } else false
             }
-            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .alpha(if (activeUtt != null) 1f else dimAlpha),
     ) {
         if (para.kind == Para.Kind.QUOTE) {
             Box(Modifier.width(4.dp).height(24.dp).background(Palette.amber))
         }
-        Text(text, style = base, modifier = if (para.kind == Para.Kind.QUOTE) Modifier.padding(start = 20.dp) else Modifier)
+        Text(
+            text, style = base, onTextLayout = onLayout,
+            modifier = if (para.kind == Para.Kind.QUOTE) Modifier.padding(start = 20.dp) else Modifier,
+        )
     }
 }
