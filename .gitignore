@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# fetched by scripts/fetch-voices.sh
+/app/src/main/assets/voices/
+/app/src/main/assets/espeak-ng-data/
+# fetched sherpa-onnx AAR (see README)
+/app/libs/*.aar
