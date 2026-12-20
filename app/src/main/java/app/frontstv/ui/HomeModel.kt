@@ -28,9 +28,16 @@ class HomeModel : ViewModel() {
         Row("Podcasts", type = "podcast"),
     )
 
+    val featured = androidx.compose.runtime.mutableStateOf<app.frontstv.net.Site.Featured?>(null)
+    val featuredDone = androidx.compose.runtime.mutableStateOf(false)
+
     init { refresh() }
 
     fun refresh() {
+        viewModelScope.launch {
+            featured.value = runCatching { FrontsApp.instance.site.featured() }.getOrNull()
+            featuredDone.value = true
+        }
         rows.forEach { it.items.clear(); it.cursor = null; it.exhausted = false; it.loading?.cancel(); it.loading = null; load(it) }
     }
 

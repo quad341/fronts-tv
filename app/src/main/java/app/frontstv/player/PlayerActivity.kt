@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
@@ -27,13 +28,18 @@ import androidx.media3.session.MediaSession
 import androidx.media3.ui.PlayerView
 import app.frontstv.FrontsApp
 import app.frontstv.auth.Session
+import app.frontstv.net.FeedItem
 import app.frontstv.net.HttpException
 import coil.load
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Plays a Fronts video (Mux HLS) or podcast. Back always leaves immediately; the remote's media
- * keys and D-pad work as usual (left/right seek 10s/30s, center shows controls / toggles play).
+ * Plays Fronts videos and podcasts, one after another: when an item ends, the next part of its
+ * series (or the site's "up next" pick) starts after a short countdown. OK plays it right away;
+ * Back always leaves the player.
  */
 class PlayerActivity : ComponentActivity() {
 
@@ -42,94 +48,60 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var view: PlayerView
     private lateinit var status: TextView
     private lateinit var spinner: ProgressBar
+    private lateinit var audioArt: ImageView
+    private lateinit var audioBg: ImageView
+    private lateinit var audioTitle: TextView
+    private lateinit var audioBox: View
+    private lateinit var upNext: LinearLayout
+    private lateinit var upNextTitle: TextView
+    private lateinit var upNextCount: TextView
+    private lateinit var upNextArt: ImageView
     private val prefs by lazy { getSharedPreferences("positions", Context.MODE_PRIVATE) }
 
-    private val id by lazy { intent.getStringExtra(EXTRA_ID)!! }
-    private val kind by lazy { intent.getStringExtra(EXTRA_KIND) ?: "video" }
-    private val title by lazy { intent.getStringExtra(EXTRA_TITLE) ?: "" }
-    private val image by lazy { intent.getStringExtra(EXTRA_IMAGE) }
-    private val isAudio get() = kind == "podcast"
+    private lateinit var cur: FeedItem
+    private val seen = mutableSetOf<String>()
+    private var next: FeedItem? = null
+    private var nextJob: Job? = null
+    private var countdown: Job? = null
+    private val isAudio get() = cur.type == "podcast"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Reading aloud and watching don't mix.
-        FrontsApp.instance.reader.pause()
-
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        if (isAudio) {
-            root.addView(ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                alpha = 0.35f
-                image?.let { load(it) }
-            }, FrameLayout.LayoutParams(-1, -1))
-            root.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                addView(ImageView(this@PlayerActivity).apply {
-                    image?.let { load(it) }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                }, LinearLayout.LayoutParams(dp(480), dp(270)))
-                addView(TextView(this@PlayerActivity).apply {
-                    text = title; textSize = 26f; setTextColor(Color.WHITE)
-                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-                    gravity = Gravity.CENTER; setPadding(dp(80), dp(24), dp(80), 0)
-                })
-            }, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(120) })
-        }
-        view = PlayerView(this).apply {
-            useController = true
-            setShowSubtitleButton(true)
-            setShowNextButton(false); setShowPreviousButton(false)
-            controllerAutoShow = true
-            if (isAudio) { controllerShowTimeoutMs = 0; controllerHideOnTouch = false; setShutterBackgroundColor(Color.TRANSPARENT) }
-        }
-        root.addView(view, FrameLayout.LayoutParams(-1, -1))
-        spinner = ProgressBar(this).apply { isIndeterminate = true }
-        root.addView(spinner, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
-        status = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 20f; gravity = Gravity.CENTER
-            setPadding(dp(80), 0, dp(80), 0); visibility = View.GONE
-        }
-        root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-        setContentView(root)
-        start()
+        FrontsApp.instance.reader.pause() // reading aloud and watching don't mix
+        cur = FeedItem(
+            id = intent.getStringExtra(EXTRA_ID)!!, type = intent.getStringExtra(EXTRA_KIND) ?: "video",
+            slug = intent.getStringExtra(EXTRA_SLUG) ?: "", title = intent.getStringExtra(EXTRA_TITLE) ?: "",
+            imageUrl = intent.getStringExtra(EXTRA_IMAGE),
+        )
+        buildViews()
+        play(cur)
     }
 
-    private fun start() {
+    // ------------------------------------------------------------------ playback
+
+    private fun play(item: FeedItem) {
+        cur = item
+        seen += item.id
+        next = null
+        nextJob?.cancel()
+        hideUpNext()
+        status.visibility = View.GONE
+        spinner.visibility = View.VISIBLE
+        showAudioChrome()
         lifecycleScope.launch {
             try {
-                val pb = FrontsApp.instance.api.playback(kind, id)
+                val pb = FrontsApp.instance.api.playback(item.type, item.id)
                 val url = pb.streamUrl() ?: throw IllegalStateException("Unknown stream format")
-                val p = ExoPlayer.Builder(this@PlayerActivity)
-                    .setSeekBackIncrementMs(10_000)
-                    .setSeekForwardIncrementMs(30_000)
-                    .setHandleAudioBecomingNoisy(true)
-                    .build()
-                player = p
-                p.setAudioAttributes(
-                    androidx.media3.common.AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(if (isAudio) C.AUDIO_CONTENT_TYPE_SPEECH else C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(),
-                    true,
-                )
-                mediaSession = MediaSession.Builder(this@PlayerActivity, p).setId("fronts-$id").build()
-                view.player = p
-                val item = MediaItem.Builder().setUri(url).setMediaId(id)
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
-                if (pb.isHls) item.setMimeType(MimeTypes.APPLICATION_M3U8)
-                p.setMediaItem(item.build())
-                prefs.getLong(id, 0L).takeIf { it > 15_000 }?.let { p.seekTo(it - 5_000) }
-                p.addListener(object : Player.Listener {
-                    override fun onPlaybackStateChanged(state: Int) {
-                        spinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
-                        if (state == Player.STATE_ENDED) { prefs.edit().remove(id).apply(); finish() }
-                    }
-                    override fun onPlayerError(error: PlaybackException) = fail("Playback error: ${error.errorCodeName}")
-                })
+                val p = player ?: newPlayer()
+                val mi = MediaItem.Builder().setUri(url).setMediaId(item.id)
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
+                if (pb.isHls) mi.setMimeType(MimeTypes.APPLICATION_M3U8)
+                p.setMediaItem(mi.build())
+                prefs.getLong(item.id, 0L).takeIf { it > 15_000 }?.let { p.seekTo(it - 5_000) }
                 p.prepare()
                 p.playWhenReady = true
+                findNextInBackground()
             } catch (e: Session.NotSignedIn) {
                 fail("Sign in to watch. Press Back, then open Account.")
             } catch (e: HttpException) {
@@ -140,38 +112,131 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun fail(msg: String) {
-        spinner.visibility = View.GONE
-        status.text = "$msg\n\nPress Back to return."
-        status.visibility = View.VISIBLE
+    private fun newPlayer(): ExoPlayer {
+        // A TV on a decent network should get the top rendition immediately, not ramp up from 240p.
+        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(this).apply {
+            setParameters(buildUponParameters().setForceHighestSupportedBitrate(true))
+        }
+        val p = ExoPlayer.Builder(this)
+            .setTrackSelector(selector)
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(30_000)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        p.setAudioAttributes(
+            androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            true,
+        )
+        p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                spinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+                if (state == Player.STATE_ENDED) {
+                    prefs.edit().remove(cur.id).apply()
+                    onEnded()
+                }
+            }
+            override fun onPlayerError(error: PlaybackException) = fail("Playback error: ${error.errorCodeName}")
+        })
+        player = p
+        mediaSession = MediaSession.Builder(this, p).setId("fronts-player").build()
+        view.player = p
+        return p
     }
+
+    /** Work out what comes next while this one plays, so the hand-off is instant. */
+    private fun findNextInBackground() {
+        val item = cur
+        nextJob = lifecycleScope.launch {
+            delay(8_000) // let the current stream get going first
+            next = runCatching { FrontsApp.instance.site.next(item, seen) }.getOrNull()
+            android.util.Log.i("FrontsPlayer", "next after ${item.slug}: ${next?.slug}")
+        }
+    }
+
+    private fun onEnded() {
+        lifecycleScope.launch {
+            nextJob?.join()
+            val n = next
+            if (n == null || !autoplay) { finish(); return@launch }
+            showUpNext(n)
+        }
+    }
+
+    private val autoplay get() = getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("autoplay", true)
+
+    // ------------------------------------------------------------------ up next card
+
+    private fun showUpNext(n: FeedItem) {
+        upNextTitle.text = n.title
+        n.imageUrl?.let { upNextArt.load(it) }
+        upNext.visibility = View.VISIBLE
+        view.hideController()
+        countdown?.cancel()
+        countdown = lifecycleScope.launch {
+            for (s in UP_NEXT_SECONDS downTo 1) {
+                upNextCount.text = "Playing in $s s  ·  OK to play now  ·  Back to stop"
+                delay(1_000)
+            }
+            if (isActive) play(n)
+        }
+    }
+
+    private fun hideUpNext() {
+        countdown?.cancel(); countdown = null
+        if (::upNext.isInitialized) upNext.visibility = View.GONE
+    }
+
+    // ------------------------------------------------------------------ keys
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         when (event.keyCode) {
-            // Back always bails out of the player, controls visible or not.
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
-                if (event.action == KeyEvent.ACTION_UP) finish()
-                return true
-            }
-            KeyEvent.KEYCODE_MEDIA_STOP -> {
+            // Back always bails out of the player, whatever is on screen.
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MEDIA_STOP -> {
                 if (event.action == KeyEvent.ACTION_UP) finish()
                 return true
             }
         }
-        // Any D-pad press reveals the controls; PlayerView handles the rest.
+        if (upNext.visibility == View.VISIBLE) {
+            if (event.action == KeyEvent.ACTION_UP && event.keyCode in OK_KEYS) next?.let { play(it) }
+            return true
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && event.action == KeyEvent.ACTION_UP) {
+            next?.let { play(it) }; return true
+        }
+        val p = player
+        if (p != null) when (event.keyCode) {
+            // Left/right always scrub, like every TV player; holding repeats.
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                if (event.action == KeyEvent.ACTION_DOWN) { p.seekBack(); view.showController() }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                if (event.action == KeyEvent.ACTION_DOWN) { p.seekForward(); view.showController() }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!view.isControllerFullyVisible) {
+                // OK with no controls showing = play/pause
+                if (event.action == KeyEvent.ACTION_UP) { p.playWhenReady = !p.playWhenReady; view.showController() }
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && !view.isControllerFullyVisible && event.keyCode in DPAD) {
             view.showController(); return true
         }
         return view.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
     }
 
+    // ------------------------------------------------------------------ lifecycle
+
     override fun onStop() {
         super.onStop()
+        hideUpNext()
         player?.let { p ->
             val pos = p.currentPosition
             val dur = p.duration
-            if (dur > 0 && pos < dur - 30_000) prefs.edit().putLong(id, pos).apply()
-            else prefs.edit().remove(id).apply()
+            if (dur > 0 && pos < dur - 30_000) prefs.edit().putLong(cur.id, pos).apply()
+            else if (dur > 0) prefs.edit().remove(cur.id).apply()
             p.pause()
         }
     }
@@ -183,21 +248,101 @@ class PlayerActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    // ------------------------------------------------------------------ views
+
+    private fun fail(msg: String) {
+        spinner.visibility = View.GONE
+        status.text = "$msg\n\nPress Back to return."
+        status.visibility = View.VISIBLE
+    }
+
+    private fun showAudioChrome() {
+        audioBox.visibility = if (isAudio) View.VISIBLE else View.GONE
+        audioBg.visibility = audioBox.visibility
+        view.controllerShowTimeoutMs = if (isAudio) 0 else 4_000
+        if (isAudio) {
+            audioTitle.text = cur.title
+            cur.imageUrl?.let { audioArt.load(it); audioBg.load(it) }
+        }
+    }
+
+    private fun buildViews() {
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        audioBg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.3f }
+        root.addView(audioBg, FrameLayout.LayoutParams(-1, -1))
+        audioArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        audioTitle = TextView(this).apply {
+            textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            gravity = Gravity.CENTER; setPadding(dp(64), dp(18), dp(64), 0)
+        }
+        audioBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            addView(audioArt, LinearLayout.LayoutParams(dp(400), dp(225)))
+            addView(audioTitle)
+        }
+        root.addView(audioBox, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(100) })
+
+        view = PlayerView(this).apply {
+            useController = true
+            setShowSubtitleButton(true)
+            setShowNextButton(false); setShowPreviousButton(false)
+            controllerAutoShow = true
+            setShutterBackgroundColor(Color.TRANSPARENT)
+        }
+        root.addView(view, FrameLayout.LayoutParams(-1, -1))
+
+        spinner = ProgressBar(this).apply { isIndeterminate = true }
+        root.addView(spinner, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+        status = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 18f; gravity = Gravity.CENTER
+            setPadding(dp(64), 0, dp(64), 0); visibility = View.GONE
+        }
+        root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+
+        // "Up next" card, bottom-right.
+        upNextArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        upNextTitle = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 17f; typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            maxLines = 2; setPadding(0, dp(10), 0, dp(4))
+        }
+        upNextCount = TextView(this).apply { setTextColor(0xFFD9B36C.toInt()); textSize = 12f }
+        upNext = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(0xE6161B22.toInt()); cornerRadius = dp(12).toFloat() }
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            addView(TextView(this@PlayerActivity).apply {
+                text = "UP NEXT"; setTextColor(0xFF9DA3AB.toInt()); textSize = 11f; letterSpacing = 0.15f
+                setPadding(0, 0, 0, dp(8))
+            })
+            addView(upNextArt, LinearLayout.LayoutParams(dp(288), dp(162)))
+            addView(upNextTitle, LinearLayout.LayoutParams(dp(288), -2))
+            addView(upNextCount)
+            visibility = View.GONE
+        }
+        root.addView(upNext, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = dp(40); bottomMargin = dp(40)
+        })
+        setContentView(root)
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_KIND = "kind"
+        const val EXTRA_SLUG = "slug"
         const val EXTRA_TITLE = "title"
         const val EXTRA_IMAGE = "image"
+        private const val UP_NEXT_SECONDS = 10
         private val DPAD = setOf(
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_ENTER,
         )
+        private val OK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
 
-        fun intent(ctx: Context, id: String, kind: String, title: String, image: String?) =
+        fun intent(ctx: Context, item: FeedItem) =
             Intent(ctx, PlayerActivity::class.java)
-                .putExtra(EXTRA_ID, id).putExtra(EXTRA_KIND, kind)
-                .putExtra(EXTRA_TITLE, title).putExtra(EXTRA_IMAGE, image)
+                .putExtra(EXTRA_ID, item.id).putExtra(EXTRA_KIND, item.type).putExtra(EXTRA_SLUG, item.slug)
+                .putExtra(EXTRA_TITLE, item.title).putExtra(EXTRA_IMAGE, item.imageUrl)
     }
 }

@@ -79,6 +79,7 @@ data class Content(
     val publishedAt: String? = null,
     val imageUrl: String? = null,
     val readingMinutes: Int? = null,
+    val durationSeconds: Int? = null,
     val bodyMarkdown: String? = null,
     val access: String? = null,
 )

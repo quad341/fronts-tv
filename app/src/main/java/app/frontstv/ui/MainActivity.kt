@@ -21,6 +21,7 @@ sealed interface Screen {
     data object Home : Screen
     data class Article(val item: FeedItem) : Screen
     data object Reading : Screen          // the article currently being read aloud
+    data class Series(val path: String) : Screen
     data object Pair : Screen
     data object Settings : Screen
 }
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
         fun open(item: FeedItem) {
             when (item.type) {
                 "article" -> push(Screen.Article(item))
-                else -> startActivity(PlayerActivity.intent(this, item.id, item.type, item.title, item.imageUrl))
+                else -> startActivity(PlayerActivity.intent(this, item))
             }
         }
 
@@ -63,7 +64,9 @@ class MainActivity : ComponentActivity() {
                     onOpen = ::open,
                     onSettings = { push(Screen.Settings) },
                     onNowReading = { push(Screen.Reading) },
+                    onSeries = { push(Screen.Series(it)) },
                 )
+                is Screen.Series -> SeriesScreen(path = top.path, onOpen = ::open)
                 is Screen.Article -> ArticleScreen(item = top.item)
                 Screen.Reading -> reader.state.value.doc?.let { ReadingScreen(it) } ?: run { pop() }
                 Screen.Pair -> PairScreen(onDone = { pop(); home.refresh() }, onSkip = { pop() })
