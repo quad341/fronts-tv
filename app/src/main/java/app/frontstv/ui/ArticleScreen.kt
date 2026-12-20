@@ -177,6 +177,7 @@ fun ReadingScreen(doc: Doc) {
                 },
                 style = Type.meta.copy(color = Palette.amber, fontSize = 13.sp)
             )
+            s.notice?.takeIf { isThis }?.let { Text(it, style = Type.meta.copy(color = Palette.textDim, fontSize = 11.sp)) }
             ProgressLine(if (doc.utterances.isEmpty()) 0f else ((utt.coerceAtLeast(0) + frac) / doc.utterances.size))
             Spacer(Modifier.height(6.dp))
             Pill(

@@ -19,14 +19,18 @@ interface TtsEngine {
 
 /** A voice model directory as published by sherpa-onnx (piper/vits, kitten or kokoro). */
 data class Voice(val id: String, val label: String, val dir: File, val kind: Kind, val speaker: Int = 0) {
-    enum class Kind { VITS, KITTEN, KOKORO }
+    enum class Kind { VITS, KITTEN, KOKORO, REMOTE }
+    val isRemote get() = kind == Kind.REMOTE
 }
 
 object Voices {
     private const val TAG = "Voices"
 
     /** Bundled voices ship in assets/voices/<id>/ and are read in place from the APK. */
-    fun all(ctx: Context): List<Voice> {
+    fun all(ctx: Context): List<Voice> = Remote.voices() + local(ctx)
+
+    /** Voices that run on this device (always available; used as the fallback). */
+    fun local(ctx: Context): List<Voice> {
         val out = mutableListOf<Voice>()
         val bundled = runCatching { ctx.assets.list("voices")?.toList() }.getOrNull().orEmpty()
         for (id in bundled) {
@@ -92,6 +96,7 @@ object Voices {
     fun warmUp(ctx: Context) { sharedEspeak(ctx) }
 
     fun open(ctx: Context, v: Voice, threads: Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)): TtsEngine {
+        if (v.isRemote) return Remote.engine(v)
         // Bundled voices are read straight from the APK (assets are stored uncompressed);
         // only espeak-ng-data has to exist as real files.
         val bundledPrefix = "voices/${v.id}"
@@ -112,6 +117,7 @@ object Voices {
                 kitten = OfflineTtsKittenModelConfig(model = model, voices = voices, tokens = tokens, dataDir = data),
                 numThreads = threads, debug = false, provider = "cpu",
             )
+            Voice.Kind.REMOTE -> error("remote")
             Voice.Kind.KOKORO -> OfflineTtsModelConfig(
                 kokoro = OfflineTtsKokoroModelConfig(model = model, voices = voices, tokens = tokens, dataDir = data),
                 numThreads = threads, debug = false, provider = "cpu",

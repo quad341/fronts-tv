@@ -16,6 +16,7 @@ class FrontsApp : Application() {
         session = Session(this)
         api = FrontsApi(session)
         // Unpack the shared espeak phoneme data off the main thread so the first "Listen" is quick.
+        app.frontstv.tts.Remote.start(this)
         kotlin.concurrent.thread(name = "voice-warmup") { runCatching { app.frontstv.tts.Voices.warmUp(this) } }
     }
 

@@ -23,7 +23,7 @@ class BenchActivity : Activity() {
             val lines = mutableListOf<String>()
             fun log(s: String) { Log.i("TtsBench", s); lines += s; runOnUiThread { tv.text = lines.joinToString("\n") } }
             log("cores=${Runtime.getRuntime().availableProcessors()} threads=$threads")
-            for (v in Voices.all(this).filter { only == null || it.id.contains(only) }) {
+            for (v in Voices.local(this).filter { only == null || it.id.contains(only) }) {
                 try {
                     val t0 = System.nanoTime()
                     val eng = Voices.open(this, v, threads)

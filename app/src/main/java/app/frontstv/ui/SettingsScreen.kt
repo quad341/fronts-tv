@@ -22,13 +22,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import app.frontstv.FrontsApp
+import app.frontstv.tts.Remote
 import app.frontstv.tts.Voices
 
 @Composable
 fun SettingsScreen(onSignIn: () -> Unit) {
     val app = FrontsApp.instance
     val acct by app.session.state.collectAsState()
-    val voices = remember { Voices.all(app) }
+    val servers by Remote.servers.collectAsState()
+    val voices = remember(servers) { Voices.all(app) }
     var voice by remember { mutableStateOf(app.reader.voiceId ?: voices.firstOrNull()?.id) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -60,6 +62,13 @@ fun SettingsScreen(onSignIn: () -> Unit) {
             }
         }
         item { Text("Reading voice", style = Type.heading, modifier = Modifier.padding(top = 18.dp)) }
+        item {
+            Text(
+                if (servers.isEmpty()) "Built-in voices run on the TV. A voice server on your network (see the README) adds more natural voices."
+                else "Voices marked with a server name run on that computer and fall back to the built-in voice if it's off.",
+                style = Type.meta.copy(fontSize = 12.sp)
+            )
+        }
         if (voices.isEmpty()) item { Text("No voices installed.", style = Type.meta) }
         items(voices, key = { it.id }) { v ->
             Pill(

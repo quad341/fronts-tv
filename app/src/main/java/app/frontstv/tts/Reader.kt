@@ -42,6 +42,7 @@ class Reader(private val ctx: Context) {
         val voiceLoading: Boolean = false,
         val error: String? = null,
         val speed: Float = 1.0f,
+        val notice: String? = null,      // e.g. "voice server unavailable"
     ) { val active get() = doc != null }
 
     private val _state = MutableStateFlow(State())
@@ -53,6 +54,7 @@ class Reader(private val ctx: Context) {
 
     @Volatile private var engine: TtsEngine? = null
     private var engineVoice: String? = null
+    @Volatile private var localEngine: TtsEngine? = null
     private var session: Job? = null
     @Volatile private var track: AudioTrack? = null
 
@@ -63,7 +65,14 @@ class Reader(private val ctx: Context) {
 
     var voiceId: String?
         get() = prefs.getString("voice", null)
-        set(v) { prefs.edit().putString("voice", v).apply(); scope.launch(synthCtx) { engine?.close(); engine = null } }
+        set(v) {
+            prefs.edit().putString("voice", v).apply()
+            scope.launch(synthCtx) {
+                engine?.let { if (it !== localEngine) it.close() }; engine = null; engineVoice = null
+                // a different local voice needs a fresh local engine
+                if (v != null && !v.startsWith("remote|")) { localEngine?.close(); localEngine = null }
+            }
+        }
 
     init { _state.value = _state.value.copy(speed = prefs.getFloat("speed", 1.0f)) }
 
@@ -156,17 +165,28 @@ class Reader(private val ctx: Context) {
             val speed = _state.value.speed
             val chunks = Channel<Chunk>(capacity = 3)
             val producer = launch(synthCtx) {
+                var e = eng
                 for (i in from until doc.utterances.size) {
                     if (!isActive) break
                     val u = doc.utterances[i]
-                    var pcm = eng.synth(Md.speakable(u.text), speed)
+                    val text = Md.speakable(u.text)
+                    var pcm = try {
+                        e.synth(text, speed)
+                    } catch (t: Throwable) {
+                        if (e === localEngine) throw t
+                        // Voice server went away: carry on with the on-device voice.
+                        Log.w("Reader", "remote voice failed, falling back", t)
+                        e = ensureLocal()
+                        _state.value = _state.value.copy(notice = "Voice server unavailable — using the built-in voice")
+                        e.synth(text, speed)
+                    }
                     val pause = when {
                         doc.paras[u.para].kind == Para.Kind.TITLE -> 0.9f
                         u.endsPara -> 0.45f
                         else -> 0.08f
                     }
-                    pcm = pcm.copyOf(pcm.size + (eng.sampleRate * pause / speed).toInt())
-                    chunks.send(Chunk(i, pcm, eng.sampleRate))
+                    pcm = pcm.copyOf(pcm.size + (e.sampleRate * pause / speed).toInt())
+                    chunks.send(Chunk(i, pcm, e.sampleRate))
                 }
                 chunks.close()
             }
@@ -185,17 +205,18 @@ class Reader(private val ctx: Context) {
                             t = newTrack(next.rate); track = t
                             if (_state.value.playing) t.play()
                         }
-                        marks += Mark(next.utterance, written, next.pcm.size.toLong())
+                        val pcmOut = if (next.rate == t.sampleRate) next.pcm else resample(next.pcm, next.rate, t.sampleRate)
+                        marks += Mark(next.utterance, written, pcmOut.size.toLong())
                         if (_state.value.utterance != next.utterance && marks.size == 1) {
                             _state.value = _state.value.copy(utterance = next.utterance)
                         }
                         var off = 0
-                        while (off < next.pcm.size && isActive) {
-                            val n = t.write(next.pcm, off, next.pcm.size - off, AudioTrack.WRITE_BLOCKING)
+                        while (off < pcmOut.size && isActive) {
+                            val n = t.write(pcmOut, off, pcmOut.size - off, AudioTrack.WRITE_BLOCKING)
                             if (n <= 0) break
                             off += n
                         }
-                        written += next.pcm.size
+                        written += pcmOut.size
                         // keep state.utterance roughly in sync for observers that don't poll position()
                         _state.value = _state.value.copy(utterance = position().first)
                     }
@@ -219,14 +240,43 @@ class Reader(private val ctx: Context) {
     }
 
     private suspend fun ensureEngine(): TtsEngine = withContext(synthCtx) {
-        val want = voiceId ?: Voices.all(ctx).firstOrNull()?.id ?: error("No voices installed")
-        engine?.let { if (engineVoice == want) return@withContext it; it.close() }
-        _state.value = _state.value.copy(voiceLoading = true)
-        val v = Voices.all(ctx).firstOrNull { it.id == want } ?: Voices.all(ctx).first()
-        val e = Voices.open(ctx, v)
+        _state.value = _state.value.copy(notice = null)
+        val all = Voices.all(ctx)
+        val want = voiceId?.takeIf { id -> all.any { it.id == id } } ?: all.firstOrNull()?.id ?: error("No voices installed")
+        engine?.let { if (engineVoice == want) return@withContext it; if (it !== localEngine) it.close() }
+        val v = all.first { it.id == want }
+        if (v.isRemote) {
+            engine = Voices.open(ctx, v); engineVoice = v.id
+            return@withContext engine!!
+        }
+        val e = ensureLocal(v)
         engine = e; engineVoice = v.id
-        _state.value = _state.value.copy(voiceLoading = false)
         e
+    }
+
+    /** The on-device engine (also the fallback when a voice server disappears). */
+    private fun ensureLocal(pref: Voice? = null): TtsEngine {
+        localEngine?.let { return it }
+        _state.value = _state.value.copy(voiceLoading = true)
+        val v = pref ?: Voices.local(ctx).let { l -> l.firstOrNull { it.id == voiceId } ?: l.first() }
+        val e = Voices.open(ctx, v)
+        localEngine = e
+        _state.value = _state.value.copy(voiceLoading = false)
+        return e
+    }
+
+    private fun resample(x: FloatArray, from: Int, to: Int): FloatArray {
+        val n = (x.size.toLong() * to / from).toInt()
+        val out = FloatArray(n)
+        val step = from.toDouble() / to
+        for (i in 0 until n) {
+            val p = i * step
+            val j = p.toInt()
+            val f = (p - j).toFloat()
+            val a = x.getOrElse(j) { 0f }; val b = x.getOrElse(j + 1) { a }
+            out[i] = a + (b - a) * f
+        }
+        return out
     }
 
     private fun newTrack(rate: Int): AudioTrack {
