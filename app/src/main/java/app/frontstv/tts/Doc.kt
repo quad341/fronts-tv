@@ -72,7 +72,8 @@ object Md {
         for (m in re.findAll(text)) {
             val before = text.substring(0, m.range.first + 1)
             val word = Regex("""([A-Za-z.]+)\.$""").find(before)?.groupValues?.get(1)?.lowercase()?.trimEnd('.')
-            if (word != null && (word in ABBREV || (word.length == 1 && word[0].isLetter()))) continue
+            val ellipsis = before.endsWith("..") || before.endsWith("…")
+            if (!ellipsis && word != null && (word in ABBREV || (word.length == 1 && word[0].isLetter()))) continue
             cuts += m.range.last + 1
         }
         val raw = mutableListOf<IntRange>()
@@ -84,7 +85,7 @@ object Md {
         val out = mutableListOf<IntRange>()
         for (r in split) {
             val len = r.last - r.first + 1
-            if (out.isNotEmpty() && len < 24) out[out.lastIndex] = out.last().first..r.last else out += r
+            if (out.isNotEmpty() && len < 8) out[out.lastIndex] = out.last().first..r.last else out += r
         }
         return out.map { r ->
             var a = r.first; var b = r.last
@@ -98,7 +99,7 @@ object Md {
         if (r.last - r.first + 1 <= max) return listOf(r)
         val s = text.substring(r.first, r.last + 1)
         val mid = s.length / 2
-        val cands = Regex("""[;,:—–]\s""").findAll(s).map { it.range.last + 1 }.toList()
+        val cands = Regex("""([;,:—–]|…|\.{3})\s""").findAll(s).map { it.range.last + 1 }.toList()
         val cut = cands.minByOrNull { kotlin.math.abs(it - mid) } ?: return listOf(r)
         if (cut < 40 || s.length - cut < 40) return listOf(r)
         return splitLong(text, r.first until r.first + cut, max) + splitLong(text, r.first + cut..r.last, max)
@@ -106,7 +107,17 @@ object Md {
 
     /** Text as it should be spoken (not displayed). */
     fun speakable(s: String) = s
-        .replace("—", ", ").replace("–", " to ")
+        // ellipses: drop editorial omissions "[…]", normalise "..." / ". . .", then
+        // leading -> nothing, trailing -> full stop (the reader adds a longer pause), mid -> comma pause
+        .replace(Regex("""[\[(]\s*(…|\.\s?\.\s?\.)\s*[\])]"""), " ")
+        .replace(Regex("""\.\s?\.\s?\."""), "…")
+        .replace(Regex("""^[\s"“‘']*…\s*"""), "")
+        .replace(Regex("""…(?=[\s"”’')\]]*$)"""), ".")
+        .replace(Regex("""…\s+(?=["“‘(\[]?[A-Z])"""), ". ")
+        .replace(Regex("""\s*…\s*"""), ", ")
+        // dashes: ranges read "to", parenthetical dashes become pauses
+        .replace(Regex("""(\d)\s*[–—-]\s*(\d)"""), "$1 to $2")
+        .replace(Regex("""\s*[—–]\s*"""), ", ")
         .replace(Regex("""\[\d+]"""), "")
         .replace("&", " and ")
         .replace(Regex("""\s+"""), " ")

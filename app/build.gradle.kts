@@ -65,4 +65,6 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 
     implementation(files("libs/sherpa-onnx-1.13.8.aar"))
+
+    testImplementation("junit:junit:4.13.2")
 }
