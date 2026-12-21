@@ -104,19 +104,30 @@ class Site(private val api: FrontsApi) {
      * What should play after [item]: the next part if it belongs to a series, otherwise the
      * first of the site's own "up next" picks for that video.
      */
-    suspend fun next(item: FeedItem, seen: Set<String> = emptySet()): FeedItem? {
+    suspend fun next(item: FeedItem, skip: (String) -> Boolean = { false }): FeedItem? {
         for (s in allSeries()) {
             val i = s.parts.indexOfFirst { it.slug == item.slug }
-            if (i >= 0) return s.parts.getOrNull(i + 1)
+            if (i >= 0) s.parts.drop(i + 1).firstOrNull { !skip(it.id) }?.let { return it }
         }
-        if (item.type != "video") return null
+        if (item.type == "video") upNext(item, skip)?.let { return it }
+        // Never run dry: the newest item of the same kind that hasn't been played yet.
+        var cursor: String? = null
+        repeat(6) {
+            val page = runCatching { api.feed(type = item.type, cursor = cursor, limit = 50) }.getOrNull() ?: return null
+            page.items.firstOrNull { it.id != item.id && !skip(it.id) }?.let { return it }
+            cursor = page.nextCursor ?: return null
+        }
+        return null
+    }
+
+    private suspend fun upNext(item: FeedItem, skip: (String) -> Boolean): FeedItem? {
         val h = runCatching { page("/videos/${item.slug}/") }.getOrNull() ?: return null
         val raw = attr(h, "data-video-up-next") ?: return null
         val arr = runCatching { json.parseToJsonElement(raw).jsonArray }.getOrNull() ?: return null
         for (e in arr) {
             val path = e.jsonObject["path"]?.jsonPrimitive?.content ?: continue
             val it = item(path) ?: continue
-            if (it.id != item.id && it.id !in seen) return it
+            if (it.id != item.id && !skip(it.id)) return it
         }
         return null
     }

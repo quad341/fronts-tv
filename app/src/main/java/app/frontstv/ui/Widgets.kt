@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,8 @@ private val cardShape = RoundedCornerShape(10.dp)
 @Composable
 fun FeedCard(item: FeedItem, modifier: Modifier = Modifier, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val hist by app.frontstv.FrontsApp.instance.history.entries.collectAsState()
+    val entry = hist.firstOrNull { it.item.id == item.id }
     Column(modifier.width(232.dp)) {
         Card(
             onClick = onClick,
@@ -68,6 +71,17 @@ fun FeedCard(item: FeedItem, modifier: Modifier = Modifier, onFocus: () -> Unit 
                     "podcast" -> "🎧 " + (item.durationSeconds?.let { fmtDuration(it) } ?: "Podcast")
                     "article" -> "🔊 " + (item.readingMinutes?.let { "$it min" } ?: "Listen")
                     else -> null
+                }
+                if (entry != null) {
+                    val f = if (entry.finished) 1f else if (entry.durationMs > 0) entry.positionMs.toFloat() / entry.durationMs else 0f
+                    if (f > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x66000000))) {
+                        Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(if (entry.finished) Palette.textDim else Palette.amber))
+                    }
+                    if (entry.finished) Text(
+                        "✓ Watched", style = Type.meta.copy(color = Color.White, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                            .background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
                 }
                 if (badge != null) {
                     Text(

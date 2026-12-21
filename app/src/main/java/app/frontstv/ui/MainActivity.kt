@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -68,7 +70,12 @@ class MainActivity : ComponentActivity() {
                 )
                 is Screen.Series -> SeriesScreen(path = top.path, onOpen = ::open)
                 is Screen.Article -> ArticleScreen(item = top.item)
-                Screen.Reading -> reader.state.value.doc?.let { ReadingScreen(it) } ?: run { pop() }
+                Screen.Reading -> {
+                    val rs by reader.state.collectAsState()
+                    val d = rs.doc
+                    if (d != null) androidx.compose.runtime.key(d.id) { ReadingScreen(d) }
+                    else androidx.compose.runtime.LaunchedEffect(Unit) { pop() } // reading was stopped
+                }
                 Screen.Pair -> PairScreen(onDone = { pop(); home.refresh() }, onSkip = { pop() })
                 Screen.Settings -> SettingsScreen(onSignIn = { pop(); push(Screen.Pair) })
             }

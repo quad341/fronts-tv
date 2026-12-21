@@ -82,7 +82,7 @@ fun ArticleScreen(item: FeedItem) {
                 else "This article has no text."
                 return@LaunchedEffect
             }
-            val d = Md.toDoc(item.id, c.title, c.byline ?: c.authorName, c.imageUrl ?: item.imageUrl, md)
+            val d = Md.toDoc(item.id, c.title, c.byline ?: c.authorName, c.imageUrl ?: item.imageUrl, md, item)
             doc = d
             reader.play(d)
         } catch (e: Session.NotSignedIn) {
@@ -94,9 +94,11 @@ fun ArticleScreen(item: FeedItem) {
         }
     }
 
-    val d = doc
+    // Once reading, follow the reader — autoplay may have moved on to the next article.
+    val rs by reader.state.collectAsState()
+    val d = if (doc != null && rs.active) rs.doc else doc
     when {
-        d != null -> ReadingScreen(d)
+        d != null -> androidx.compose.runtime.key(d.id) { ReadingScreen(d) }
         error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(error!! + "\n\nPress Back to return.", style = Type.body.copy(color = Palette.textDim))
         }

@@ -49,6 +49,8 @@ fun HomeScreen(
 ) {
     val account by FrontsApp.instance.session.state.collectAsState()
     val reading by FrontsApp.instance.reader.state.collectAsState()
+    val hist by FrontsApp.instance.history.entries.collectAsState()
+    val resume = remember(hist) { FrontsApp.instance.history.inProgress().take(20) }
     val firstCard = remember { FocusRequester() }
     val heroFocus = remember { FocusRequester() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -82,6 +84,16 @@ fun HomeScreen(
         }
         model.featured.value?.let { f ->
             item(key = "featured") { FeaturedHero(f, heroFocus, onOpen, onSeries) }
+        }
+        if (resume.isNotEmpty()) {
+            item(key = "continue") {
+                Column {
+                    Text("Continue watching", style = Type.rowTitle, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        itemsIndexed(resume, key = { _, e -> "c" + e.item.id }) { _, e -> FeedCard(e.item, onClick = { onOpen(e.item) }) }
+                    }
+                }
+            }
         }
         itemsIndexed(model.rows, key = { _, r -> r.title }) { rowIndex, row ->
             Column {

@@ -59,6 +59,16 @@ class Reader(private val ctx: Context) {
     @Volatile private var track: AudioTrack? = null
 
     private class Mark(val utterance: Int, val startFrame: Long, val frames: Long)
+
+    /** Called when a document has been read to the end (used for article autoplay). */
+    var onFinished: ((Doc) -> Unit)? = null
+
+    // Synthesized audio for the current doc, so jumping back is instant (bounded LRU).
+    private var cacheDoc: String? = null
+    private val cache = object : LinkedHashMap<Int, FloatArray>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, FloatArray>?) = size > CACHE_UTTERANCES
+    }
+    private var cacheRate = 0
     private val marks = CopyOnWriteArrayList<Mark>()
 
     private val prefs = ctx.getSharedPreferences("reader", Context.MODE_PRIVATE)
@@ -163,15 +173,21 @@ class Reader(private val ctx: Context) {
                 return@launch
             }
             val speed = _state.value.speed
-            val chunks = Channel<Chunk>(capacity = 3)
+            // A fast network voice can run far ahead; the on-device one only needs a little slack.
+            val remote = eng !== localEngine
+            val chunks = Channel<Chunk>(capacity = if (remote) 40 else 3)
+            synchronized(cache) {
+                if (cacheDoc != doc.id + "@" + speed + "@" + engineVoice) { cache.clear(); cacheDoc = doc.id + "@" + speed + "@" + engineVoice }
+            }
             val producer = launch(synthCtx) {
                 var e = eng
                 for (i in from until doc.utterances.size) {
                     if (!isActive) break
                     val u = doc.utterances[i]
                     val text = Md.speakable(u.text)
-                    var pcm = try {
-                        e.synth(text, speed)
+                    val cached = synchronized(cache) { if (cacheRate == e.sampleRate) cache[i] else null }
+                    var pcm = cached ?: try {
+                        e.synth(text, speed).also { a -> synchronized(cache) { cacheRate = e.sampleRate; cache[i] = a } }
                     } catch (t: Throwable) {
                         if (e === localEngine) throw t
                         // Voice server went away: carry on with the on-device voice.
@@ -226,6 +242,7 @@ class Reader(private val ctx: Context) {
                         if (isActive) {
                             _state.value = _state.value.copy(playing = false, finished = true, utterance = doc.utterances.lastIndex)
                             ReaderService.update(ctx)
+                            onFinished?.invoke(doc)
                         }
                     }
                 } finally {
@@ -234,6 +251,8 @@ class Reader(private val ctx: Context) {
             }
         }
     }
+
+    companion object { private const val CACHE_UTTERANCES = 48 }
 
     /** Silence after an utterance, by context — natural pacing regardless of the voice's own trimming. */
     private fun pauseAfter(doc: Doc, u: Utterance): Float {

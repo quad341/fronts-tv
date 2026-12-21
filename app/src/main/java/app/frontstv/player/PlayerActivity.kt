@@ -56,7 +56,21 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var upNextTitle: TextView
     private lateinit var upNextCount: TextView
     private lateinit var upNextArt: ImageView
-    private val prefs by lazy { getSharedPreferences("positions", Context.MODE_PRIVATE) }
+    private val history get() = FrontsApp.instance.history
+    private var progressJob: Job? = null
+    private lateinit var night: FrameLayout
+    private lateinit var nightText: TextView
+    private val nightHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val enterNight = Runnable { setNight(true) }
+    private val driftNight = object : Runnable {
+        override fun run() {
+            if (night.visibility != View.VISIBLE) return
+            val w = (night.width - nightText.width).coerceAtLeast(1)
+            val h = (night.height - nightText.height).coerceAtLeast(1)
+            nightText.animate().x((Math.random() * w).toFloat()).y((Math.random() * h).toFloat()).setDuration(4_000).start()
+            nightHandler.postDelayed(this, 45_000)
+        }
+    }
 
     private lateinit var cur: FeedItem
     private val seen = mutableSetOf<String>()
@@ -69,7 +83,7 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         FrontsApp.instance.reader.pause() // reading aloud and watching don't mix
-        cur = FeedItem(
+        cur = intent.getStringExtra(EXTRA_ITEM)?.let { runCatching { app.frontstv.net.json.decodeFromString(FeedItem.serializer(), it) }.getOrNull() } ?: FeedItem(
             id = intent.getStringExtra(EXTRA_ID)!!, type = intent.getStringExtra(EXTRA_KIND) ?: "video",
             slug = intent.getStringExtra(EXTRA_SLUG) ?: "", title = intent.getStringExtra(EXTRA_TITLE) ?: "",
             imageUrl = intent.getStringExtra(EXTRA_IMAGE),
@@ -98,10 +112,12 @@ class PlayerActivity : ComponentActivity() {
                     .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
                 if (pb.isHls) mi.setMimeType(MimeTypes.APPLICATION_M3U8)
                 p.setMediaItem(mi.build())
-                prefs.getLong(item.id, 0L).takeIf { it > 15_000 }?.let { p.seekTo(it - 5_000) }
+                history.resumeMs(item.id).takeIf { it > 15_000 }?.let { p.seekTo(it - 5_000) }
                 p.prepare()
                 p.playWhenReady = true
                 findNextInBackground()
+                trackProgress()
+                if (night.visibility == View.VISIBLE) nightText.text = nightLabel()
             } catch (e: Session.NotSignedIn) {
                 fail("Sign in to watch. Press Back, then open Account.")
             } catch (e: HttpException) {
@@ -132,7 +148,7 @@ class PlayerActivity : ComponentActivity() {
             override fun onPlaybackStateChanged(state: Int) {
                 spinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 if (state == Player.STATE_ENDED) {
-                    prefs.edit().remove(cur.id).apply()
+                    history.finished(cur)
                     onEnded()
                 }
             }
@@ -149,8 +165,23 @@ class PlayerActivity : ComponentActivity() {
         val item = cur
         nextJob = lifecycleScope.launch {
             delay(8_000) // let the current stream get going first
-            next = runCatching { FrontsApp.instance.site.next(item, seen) }.getOrNull()
+            next = runCatching {
+                FrontsApp.instance.site.next(item) { id -> id in seen || history.isFinished(id) }
+            }.getOrNull()
             android.util.Log.i("FrontsPlayer", "next after ${item.slug}: ${next?.slug}")
+        }
+    }
+
+    /** Save the position every 15 s so Continue watching (and a power cut at 3am) lose little. */
+    private fun trackProgress() {
+        progressJob?.cancel()
+        val item = cur
+        progressJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(15_000)
+                val p = player ?: break
+                if (p.duration > 0 && p.isPlaying) history.progress(item, p.currentPosition, p.duration)
+            }
         }
     }
 
@@ -158,7 +189,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             nextJob?.join()
             val n = next
-            if (n == null || !autoplay) { finish(); return@launch }
+            if (n == null || !autoplay) { setNight(false); finish(); return@launch }
             showUpNext(n)
         }
     }
@@ -197,6 +228,12 @@ class PlayerActivity : ComponentActivity() {
                 return true
             }
         }
+        if (event.action == KeyEvent.ACTION_DOWN) bumpIdle()
+        if (night.visibility == View.VISIBLE) {
+            // Any key (other than Back, handled above) just wakes the screen.
+            if (event.action == KeyEvent.ACTION_UP) setNight(false)
+            return true
+        }
         if (upNext.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP && event.keyCode in OK_KEYS) next?.let { play(it) }
             return true
@@ -232,12 +269,43 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         hideUpNext()
+        nightHandler.removeCallbacksAndMessages(null)
         player?.let { p ->
-            val pos = p.currentPosition
-            val dur = p.duration
-            if (dur > 0 && pos < dur - 30_000) prefs.edit().putLong(cur.id, pos).apply()
-            else if (dur > 0) prefs.edit().remove(cur.id).apply()
+            if (p.duration > 0) history.progress(cur, p.currentPosition, p.duration)
             p.pause()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bumpIdle()
+    }
+
+    // ------------------------------------------------------------------ night screen
+
+    /** After a few idle minutes the picture fades to black (OLED-safe); audio keeps playing. */
+    private fun bumpIdle() {
+        nightHandler.removeCallbacks(enterNight)
+        nightHandler.postDelayed(enterNight, NIGHT_AFTER_MS)
+    }
+
+    private fun nightLabel() = "Fronts  ·  ${cur.title}"
+
+    private fun setNight(on: Boolean) {
+        if (on == (night.visibility == View.VISIBLE)) return
+        if (on) {
+            if (player?.isPlaying != true && upNext.visibility != View.VISIBLE) { bumpIdle(); return }
+            view.hideController()
+            nightText.text = nightLabel()
+            night.alpha = 0f
+            night.visibility = View.VISIBLE
+            night.animate().alpha(1f).setDuration(3_000).start()
+            nightHandler.postDelayed(driftNight, 1_000)
+        } else {
+            night.animate().cancel()
+            night.visibility = View.GONE
+            nightHandler.removeCallbacks(driftNight)
+            bumpIdle()
         }
     }
 
@@ -322,6 +390,10 @@ class PlayerActivity : ComponentActivity() {
         root.addView(upNext, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(40); bottomMargin = dp(40)
         })
+        night = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE }
+        nightText = TextView(this).apply { setTextColor(0x55FFFFFF); textSize = 13f; maxLines = 1 }
+        night.addView(nightText, FrameLayout.LayoutParams(-2, -2))
+        root.addView(night, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
 
@@ -333,7 +405,9 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_SLUG = "slug"
         const val EXTRA_TITLE = "title"
         const val EXTRA_IMAGE = "image"
+        const val EXTRA_ITEM = "item"
         private const val UP_NEXT_SECONDS = 10
+        private const val NIGHT_AFTER_MS = 4 * 60_000L
         private val DPAD = setOf(
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_ENTER,
@@ -344,5 +418,6 @@ class PlayerActivity : ComponentActivity() {
             Intent(ctx, PlayerActivity::class.java)
                 .putExtra(EXTRA_ID, item.id).putExtra(EXTRA_KIND, item.type).putExtra(EXTRA_SLUG, item.slug)
                 .putExtra(EXTRA_TITLE, item.title).putExtra(EXTRA_IMAGE, item.imageUrl)
+                .putExtra(EXTRA_ITEM, app.frontstv.net.json.encodeToString(FeedItem.serializer(), item))
     }
 }

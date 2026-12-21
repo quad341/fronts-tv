@@ -7,6 +7,8 @@ data class Doc(
     val byline: String?,
     val imageUrl: String?,
     val paras: List<Para>,
+    /** The feed item this came from (for history and "what's next"). */
+    val source: app.frontstv.net.FeedItem? = null,
 ) {
     /** Flat list of everything that gets spoken, in order. */
     val utterances: List<Utterance> = paras.flatMapIndexed { p, para ->
@@ -24,7 +26,7 @@ data class Utterance(val para: Int, val sentence: Int, val range: IntRange, val 
 
 object Md {
     /** Markdown (as served by /api/mobile/v1/content) to readable paragraphs. */
-    fun toDoc(id: String, title: String, byline: String?, imageUrl: String?, markdown: String): Doc {
+    fun toDoc(id: String, title: String, byline: String?, imageUrl: String?, markdown: String, source: app.frontstv.net.FeedItem? = null): Doc {
         val paras = mutableListOf<Para>()
         paras += para(title, Para.Kind.TITLE)
         val blocks = markdown.replace("\r", "").split(Regex("""\n\s*\n"""))
@@ -43,7 +45,7 @@ object Md {
                 else -> paras += para(inline(b.lines().joinToString(" ") { it.trim() }), Para.Kind.TEXT)
             }
         }
-        return Doc(id, title, byline, imageUrl, paras.filter { it.text.isNotBlank() })
+        return Doc(id, title, byline, imageUrl, paras.filter { it.text.isNotBlank() }, source)
     }
 
     private fun inline(s: String) = s
