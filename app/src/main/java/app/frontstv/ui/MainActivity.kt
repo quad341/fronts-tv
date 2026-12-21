@@ -6,6 +6,8 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.offset
 import androidx.activity.compose.BackHandler
@@ -42,8 +44,10 @@ class MainActivity : ComponentActivity() {
         setContent { FrontsTheme { App() } }
         // While reading aloud, keep the TV out of standby (the player does the same for video).
         lifecycleScope.launch {
-            reader.state.collect { st ->
-                if (st.playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            // Only play/pause transitions matter; the state also changes with every sentence,
+            // which must not keep resetting the idle timer.
+            reader.state.map { it.playing }.distinctUntilChanged().collect { playing ->
+                if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 bumpIdle()
             }
