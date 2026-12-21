@@ -82,7 +82,6 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         FrontsApp.instance.reader.pause() // reading aloud and watching don't mix
         cur = intent.getStringExtra(EXTRA_ITEM)?.let { runCatching { app.frontstv.net.json.decodeFromString(FeedItem.serializer(), it) }.getOrNull() } ?: FeedItem(
             id = intent.getStringExtra(EXTRA_ID)!!, type = intent.getStringExtra(EXTRA_KIND) ?: "video",
@@ -104,6 +103,7 @@ class PlayerActivity : ComponentActivity() {
         status.visibility = View.GONE
         spinner.visibility = View.VISIBLE
         showAudioChrome()
+        bumpIdle()
         lifecycleScope.launch {
             try {
                 val pb = FrontsApp.instance.api.playback(item.type, item.id)
@@ -151,11 +151,17 @@ class PlayerActivity : ComponentActivity() {
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 spinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+                updateKeepScreenOn()
                 if (state == Player.STATE_ENDED) {
                     history.finished(cur)
                     onEnded()
                 }
             }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                updateKeepScreenOn()
+                if (isPlaying && isAudio) bumpIdle()
+            }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateKeepScreenOn()
             override fun onPlayerError(error: PlaybackException) = recover("Playback error: ${error.errorCodeName}")
         })
         player = p
@@ -211,6 +217,7 @@ class PlayerActivity : ComponentActivity() {
         upNextTitle.text = n.title
         n.imageUrl?.let { upNextArt.load(it) }
         upNext.visibility = View.VISIBLE
+        updateKeepScreenOn()
         // The card replaces the controls; don't let them pop back up over it.
         view.useController = false
         countdown?.cancel()
@@ -227,6 +234,7 @@ class PlayerActivity : ComponentActivity() {
         countdown?.cancel(); countdown = null
         if (::upNext.isInitialized) upNext.visibility = View.GONE
         if (::view.isInitialized) view.useController = true
+        updateKeepScreenOn()
     }
 
     // ------------------------------------------------------------------ keys
@@ -285,26 +293,40 @@ class PlayerActivity : ComponentActivity() {
             if (p.duration > 0) history.progress(cur, p.currentPosition, p.duration)
             p.pause()
         }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onResume() {
         super.onResume()
+        updateKeepScreenOn()
         bumpIdle()
+    }
+
+    /** Keep the TV awake only while actively playing (or buffering / counting down); paused lets the TV screensaver run. */
+    private fun updateKeepScreenOn() {
+        val p = player
+        val keepOn = p?.isPlaying == true ||
+            (p?.playbackState == Player.STATE_BUFFERING && p.playWhenReady) ||
+            (::upNext.isInitialized && upNext.visibility == View.VISIBLE)
+        if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     // ------------------------------------------------------------------ night screen
 
-    /** After a few idle minutes the picture fades to black (OLED-safe); audio keeps playing. */
+    /** For audio-only playback (podcasts), fade the picture to black after a few idle minutes (OLED-safe). */
     private fun bumpIdle() {
         nightHandler.removeCallbacks(enterNight)
-        nightHandler.postDelayed(enterNight, NIGHT_AFTER_MS)
+        if (isAudio) nightHandler.postDelayed(enterNight, NIGHT_AFTER_MS)
+        else if (::night.isInitialized) setNight(false)
     }
 
-    private fun nightLabel() = "Fronts  ·  ${cur.title}"
+    private fun nightLabel() = "Fronts.co  ·  ${cur.title}"
 
     private fun setNight(on: Boolean) {
         if (on == (night.visibility == View.VISIBLE)) return
         if (on) {
+            if (!isAudio) return
             if (player?.isPlaying != true && upNext.visibility != View.VISIBLE) { bumpIdle(); return }
             view.hideController()
             nightText.text = nightLabel()
@@ -356,6 +378,7 @@ class PlayerActivity : ComponentActivity() {
         spinner.visibility = View.GONE
         status.text = "$msg\n\nPress Back to return."
         status.visibility = View.VISIBLE
+        updateKeepScreenOn()
     }
 
     private fun showAudioChrome() {

@@ -167,7 +167,7 @@ private fun NightOverlay(title: String) {
         val freeW = maxWidth - with(density) { size.width.toDp() }
         val freeH = maxHeight - with(density) { size.height.toDp() }
         androidx.tv.material3.Text(
-            "Fronts  ·  Reading: $title",
+            "Fronts.co  ·  Reading: $title",
             color = androidx.compose.ui.graphics.Color(0x55FFFFFF),
             fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
             maxLines = 1,

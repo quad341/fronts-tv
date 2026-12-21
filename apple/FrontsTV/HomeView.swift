@@ -43,7 +43,7 @@ struct HomeView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 48) {
                 HStack {
-                    Text("FRONTS").font(.system(size: 34, weight: .bold, design: .serif)).kerning(6)
+                    Text("FRONTS.CO").font(.system(size: 34, weight: .bold, design: .serif)).kerning(6)
                     Text("TV").font(.caption.bold()).foregroundStyle(Theme.amber)
                     Spacer()
                     Button(model.signedIn ? "Account" : "Sign in") { model.showSignIn = true }

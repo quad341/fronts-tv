@@ -14,7 +14,7 @@ struct SignInView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            Text("FRONTS TV").font(.headline).kerning(4).foregroundStyle(Theme.amber)
+            Text("FRONTS.CO TV").font(.headline).kerning(4).foregroundStyle(Theme.amber)
             if model.signedIn {
                 Text("You're signed in.").font(.largeTitle.bold())
                 Button("Sign out of this device") { model.core.session.signOut(); model.refreshAccount() }

@@ -79,7 +79,7 @@ fun SettingsScreen(onSignIn: () -> Unit) {
         }
         item {
             Text(
-                "Fronts TV is an unofficial app. Articles are read by an on-device voice; nothing you read is sent anywhere else.",
+                "Fronts.co TV is an unofficial app. Articles are read by an on-device voice; nothing you read is sent anywhere else.",
                 style = Type.meta.copy(fontSize = 12.sp, color = Palette.textFaint), modifier = Modifier.padding(top = 24.dp)
             )
         }

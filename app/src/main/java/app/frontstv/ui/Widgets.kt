@@ -117,7 +117,7 @@ fun Pill(text: String, modifier: Modifier = Modifier, selected: Boolean = false,
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("FRONTS", style = Type.display.copy(fontSize = 20.sp, letterSpacing = 4.sp, lineHeight = 24.sp))
+        Text("FRONTS.CO", style = Type.display.copy(fontSize = 20.sp, letterSpacing = 4.sp, lineHeight = 24.sp))
         Text("TV", style = Type.meta.copy(color = Palette.amber, fontWeight = FontWeight.Bold, letterSpacing = 3.sp))
     }
 }

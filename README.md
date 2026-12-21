@@ -1,4 +1,4 @@
-# Fronts TV (unofficial)
+# Fronts.co TV (unofficial)
 
 **Watch [fronts.co](https://fronts.co) on your TV with the remote, fall asleep to series that play
 straight through, and have _any_ article read to you with a read-along highlight.**
@@ -12,7 +12,7 @@ straight through, and have _any_ article read to you with a read-along highlight
 </tr>
 <tr>
 <td><img src="docs/screenshots/up-next.jpg" alt="Up next countdown"><br><b>Autoplay that never runs dry.</b> OK plays now, Back stops. Stream tokens renew themselves; network blips are retried.</td>
-<td><img src="docs/screenshots/night.jpg" alt="Night screen"><br><b>Made for falling asleep.</b> After a few idle minutes the picture fades to black (OLED-safe) while the narration carries on.</td>
+<td><img src="docs/screenshots/night.jpg" alt="Night screen"><br><b>Made for listening.</b> While listening to articles or podcasts, the screen fades to black after a few idle minutes (OLED-safe) while audio carries on.</td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/rows.jpg" alt="Rows with progress"><br><b>Continue watching</b> and progress on every card; channel rows page in as you scroll.</td>
@@ -34,8 +34,8 @@ Multiplatform core, built by CI.
   karaoke-style highlight that follows the audio, paragraph skip, speed, stop.
 - Featured series hero (from the fronts.co homepage), series pages with ordered parts.
 - Overnight autoplay: next part of a series, else the site's "up next", else the newest unplayed
-  item — never repeats (local watch history), retries through network blips, and fades the picture
-  to black after 4 idle minutes (OLED-safe) while the audio carries on. Continue watching row.
+  item — never repeats (local watch history), retries through network blips, and fades audio-only
+  playback (articles and podcasts) to black after 4 idle minutes (OLED-safe) while audio carries on. Continue watching row.
 - Articles autoplay into the next unread article.
 - Optional LAN voice server (`server/`, Kokoro) — found automatically, falls back to the on-device voice.
 - Remote media keys (play/pause/stop/next/previous) control whatever is playing, also when

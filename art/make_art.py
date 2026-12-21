@@ -1,4 +1,4 @@
-"""Draws the launcher banner (320x180 @xhdpi) and icons for Fronts TV. Original artwork."""
+"""Draws the launcher banner (320x180 @xhdpi) and icons for Fronts.co TV. Original artwork."""
 import math, random, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -87,23 +87,23 @@ def banner(w=320, h=180, ss=4):
     vig = vig.filter(ImageFilter.GaussianBlur(W * 0.08))
     dark = Image.new("RGBA", (W, H), (5, 7, 11, 255))
     im = Image.composite(im, dark, vig)
-    e = emblem(int(H * 0.58), 1)
-    im.alpha_composite(e, (int(W * 0.07), int((H - e.height) / 2)))
+    e = emblem(int(H * 0.54), 1)
+    im.alpha_composite(e, (int(W * 0.06), int((H - e.height) / 2)))
     d = ImageDraw.Draw(im)
-    f1 = ImageFont.truetype(SERIF, int(H * 0.19))
-    x = int(W * 0.07 + e.width + W * 0.05)
-    word = "FRONTS"
+    f1 = ImageFont.truetype(SERIF, int(H * 0.14))
+    x = int(W * 0.06 + e.width + W * 0.045)
+    word = "FRONTS.CO"
     # letter-spaced wordmark
     cx = x
-    y = int(H * 0.30)
+    y = int(H * 0.33)
     for ch in word:
         d.text((cx, y), ch, font=f1, fill=(244, 241, 234, 255))
-        cx += d.textlength(ch, font=f1) + H * 0.012
+        cx += d.textlength(ch, font=f1) + H * 0.006
     f2 = ImageFont.truetype(SANS, int(H * 0.085))
-    d.text((x + 2, int(H * 0.58)), "T V", font=f2, fill=AMBER + (255,))
-    rule_y = int(H * 0.635)
+    d.text((x + 2, int(H * 0.57)), "T V", font=f2, fill=AMBER + (255,))
+    rule_y = int(H * 0.625)
     tv_w = d.textlength("T V", font=f2)
-    d.line([(x + tv_w + H * 0.06, rule_y), (cx - H * 0.02, rule_y)], fill=AMBER + (140,), width=max(2, ss))
+    d.line([(x + tv_w + H * 0.06, rule_y), (cx - H * 0.01, rule_y)], fill=AMBER + (140,), width=max(2, ss))
     return im.resize((w, h), Image.LANCZOS).convert("RGB")
 
 def icon(px):

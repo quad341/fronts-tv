@@ -206,7 +206,7 @@ class PairServer(private val session: Session) {
         }
         return """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fronts TV · Sign in</title>
+<title>Fronts.co TV · Sign in</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;font:17px/1.5 -apple-system,system-ui,sans-serif;background:#0d1117;color:#e8e6e3}
@@ -224,7 +224,7 @@ button.link{background:none;color:#8b949e;font-weight:400;font-size:15px;margin-
 .steps span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#21262d;color:#8b949e;font-size:14px}
 .steps span.on{background:#d9b36c;color:#111}
 .done{font-size:56px;color:#7ee787}
-</style></head><body><main><div class="brand">FRONTS&nbsp;TV</div>$inner</main></body></html>"""
+</style></head><body><main><div class="brand">FRONTS.CO&nbsp;TV</div>$inner</main></body></html>"""
     }
 
     companion object {
