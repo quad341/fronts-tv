@@ -5,6 +5,7 @@ videos and podcasts, and have **any** article read aloud by an on-device voice w
 read-along view.
 
 Not affiliated with Fronts. Requires your own Fronts account (Insider for members-only items).
+Notes for the Fronts team: [docs/for-fronts.md](docs/for-fronts.md).
 
 ## Features
 - Rows for Latest, WarFronts, Insider, HomeFronts, DefenseFronts, articles and podcasts.
