@@ -5,6 +5,8 @@ import app.frontstv.auth.Session
 /** Fronts endpoints used by the TV apps. Auth comes from [Session]. */
 class FrontsApi(private val http: Http, private val session: Session) {
 
+    @Throws(Exception::class)
+
     suspend fun feed(
         type: String? = null,
         channel: String? = null,
@@ -25,6 +27,7 @@ class FrontsApi(private val http: Http, private val session: Session) {
     }
 
     /** Full item, including the article body (bodyMarkdown) for members when signed in. */
+    @Throws(Exception::class)
     suspend fun content(slug: String): Content {
         suspend fun once(force: Boolean): Http.Resp {
             val tok = if (session.signedIn) session.appToken(force) else null
@@ -37,6 +40,7 @@ class FrontsApi(private val http: Http, private val session: Session) {
     }
 
     /** Stream grant for a video or podcast. Needs the Firebase ID token (app tokens are refused). */
+    @Throws(Exception::class)
     suspend fun playback(kind: String, id: String): Playback {
         suspend fun once(force: Boolean) = http.postJson(
             "$SITE/api/media/playback", """{"kind":${jstr(kind)},"id":${jstr(id)}}""",

@@ -169,11 +169,7 @@ class PlayerActivity : ComponentActivity() {
         val item = cur
         nextJob = lifecycleScope.launch {
             delay(8_000) // let the current stream get going first
-            next = runCatching {
-                FrontsApp.instance.site.next(item) { id -> id in seen || history.isFinished(id) }
-            }.getOrNull()
-                // Out of new things: rerun what was watched longest ago (never repeats within a session).
-                ?: history.oldestFinished(item.type) { id -> id in seen }
+            next = FrontsApp.instance.site.nextFor(item, history, seen.toSet())
             android.util.Log.i("FrontsPlayer", "next after ${item.slug}: ${next?.slug}")
         }
     }
@@ -348,7 +344,7 @@ class PlayerActivity : ComponentActivity() {
                 delay(5_000L * retries)
                 play(cur)
             } else {
-                val n = next ?: runCatching { FrontsApp.instance.site.next(cur) { id -> id in seen || history.isFinished(id) } }.getOrNull()
+                val n = next ?: FrontsApp.instance.site.nextFor(cur, history, seen.toSet())
                 if (n != null && autoplay) play(n) else fail(msg)
             }
         }

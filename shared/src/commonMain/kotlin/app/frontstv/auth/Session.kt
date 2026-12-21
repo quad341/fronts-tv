@@ -46,12 +46,14 @@ class Session(private val store: KeyValueStore, private val http: Http) {
     // ------------------------------------------------------------------ sign-in
 
     /** Ask Fronts to email a sign-in link (same as "Email me a sign-in link" on the website). */
+    @Throws(Exception::class)
     suspend fun requestLink(email: String) {
         val r = http.postJson("$SITE/api/auth/link", """{"email":${jstr(email.trim())}}""")
         if (r.code != 202) throw HttpException(r.code, errorText(r.body))
     }
 
     /** Finish sign-in from the pasted link (or bare oobCode). */
+    @Throws(Exception::class)
     suspend fun completeLink(email: String, linkOrCode: String) {
         val oob = extractOobCode(linkOrCode) ?: throw IllegalArgumentException("That doesn't look like a Fronts sign-in link.")
         lock.withLock {
@@ -81,6 +83,8 @@ class Session(private val store: KeyValueStore, private val http: Http) {
 
     // ------------------------------------------------------------------ tokens
 
+    @Throws(Exception::class)
+
     suspend fun idToken(force: Boolean = false): String = lock.withLock {
         val cur = store.getString(K_ID)
         if (!force && cur != null && store.getLong(K_ID_EXP) - nowSeconds() > 300) return cur
@@ -101,6 +105,8 @@ class Session(private val store: KeyValueStore, private val http: Http) {
         store.putLong(K_ID_EXP, nowSeconds() + (o.str("expires_in")?.toLongOrNull() ?: 3600L))
         id
     }
+
+    @Throws(Exception::class)
 
     suspend fun appToken(force: Boolean = false): String {
         lock.withLock {

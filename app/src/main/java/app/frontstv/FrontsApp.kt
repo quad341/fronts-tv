@@ -34,9 +34,7 @@ class FrontsApp : Application() {
         history.finished(item)
         if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("autoplay", true)) return
         appScope.launch {
-            val next = runCatching { site.next(item) { id -> id == item.id || history.isFinished(id) } }.getOrNull()
-                ?: history.oldestFinished(item.type) { id -> id == item.id }
-                ?: return@launch
+            val next = site.nextFor(item, history, setOf(item.id)) ?: return@launch
             val c = runCatching { api.content(next.slug) }.getOrNull() ?: return@launch
             val md = c.bodyMarkdown?.takeIf { it.isNotBlank() } ?: return@launch
             val doc = app.frontstv.tts.Md.toDoc(next.id, c.title, c.byline ?: c.authorName, c.imageUrl ?: next.imageUrl, md, next)

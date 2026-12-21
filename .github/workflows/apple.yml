@@ -1,0 +1,36 @@
+name: apple
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Shared tests on the iOS and tvOS simulators
+        run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:tvosSimulatorArm64Test
+      - run: brew install xcodegen
+      - run: cd apple && xcodegen generate
+      - name: Build tvOS app (simulator)
+        run: |
+          xcodebuild -project apple/FrontsTV.xcodeproj -target FrontsTV -sdk appletvsimulator \
+            -configuration Debug ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+      - name: Build iOS app (device, unsigned) and package an .ipa for sideloading
+        run: |
+          xcodebuild -project apple/FrontsTV.xcodeproj -target Fronts -sdk iphoneos \
+            -configuration Release ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir -p ipa/Payload
+          cp -R apple/build/Release-iphoneos/Fronts.app ipa/Payload/
+          (cd ipa && zip -qry ../Fronts-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fronts-ios-unsigned-ipa
+          path: Fronts-unsigned.ipa
+          retention-days: 30

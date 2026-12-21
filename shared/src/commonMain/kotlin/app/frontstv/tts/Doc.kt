@@ -22,7 +22,11 @@ data class Para(val text: String, val kind: Kind, val sentences: List<IntRange>)
     enum class Kind { TITLE, HEADING, TEXT, QUOTE, LIST }
 }
 
-data class Utterance(val para: Int, val sentence: Int, val range: IntRange, val text: String, val endsPara: Boolean)
+data class Utterance(val para: Int, val sentence: Int, val range: IntRange, val text: String, val endsPara: Boolean) {
+    /** Character offsets in the paragraph text, [start, end) — handy where IntRange isn't (Swift). */
+    val start get() = range.first
+    val end get() = range.last + 1
+}
 
 object Md {
     /** Markdown (as served by /api/mobile/v1/content) to readable paragraphs. */

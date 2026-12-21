@@ -38,6 +38,7 @@ class Site(private val api: FrontsApi, private val http: Http) {
     }
 
     /** "/videos/<slug>/" (or a full URL) -> a playable feed item, via the mobile content endpoint. */
+    @Throws(Exception::class)
     suspend fun item(pathOrUrl: String): FeedItem? {
         val path = pathOrUrl.removePrefix(SITE)
         val m = Regex("""^/(videos?|podcasts?|article)/([a-z0-9-]+)/?""").find(path) ?: return null
@@ -53,6 +54,8 @@ class Site(private val api: FrontsApi, private val http: Http) {
         lock.withLock { itemCache[slug] = it }
         return it
     }
+
+    @Throws(Exception::class)
 
     suspend fun featured(): Featured? {
         val h = page("/")
@@ -71,6 +74,7 @@ class Site(private val api: FrontsApi, private val http: Http) {
     }
 
     /** Ordered parts of a series page (/series/<group>/<slug>/), from its schema.org ItemList. */
+    @Throws(Exception::class)
     suspend fun series(path: String): Series? {
         lock.withLock { seriesCache[path] }?.let { return it }
         val h = page(path)
@@ -93,6 +97,7 @@ class Site(private val api: FrontsApi, private val http: Http) {
     }
 
     /** All multi-part series listed on /series/ (shows like Briefing Room aren't ordered, so skipped). */
+    @Throws(Exception::class)
     suspend fun allSeries(): List<Series> {
         val h = runCatching { page("/series/") }.getOrNull() ?: return emptyList()
         val paths = Regex("""href="(/series/[a-z0-9-]+/[a-z0-9-]+/)"""").findAll(h).map { it.groupValues[1] }.distinct().toList()
@@ -103,6 +108,7 @@ class Site(private val api: FrontsApi, private val http: Http) {
      * What should play after [item]: the next part if it belongs to a series, otherwise the
      * first of the site's own "up next" picks for that video.
      */
+    @Throws(Exception::class)
     suspend fun next(item: FeedItem, skip: (String) -> Boolean = { false }): FeedItem? {
         for (s in allSeries()) {
             val i = s.parts.indexOfFirst { it.slug == item.slug }
@@ -118,6 +124,16 @@ class Site(private val api: FrontsApi, private val http: Http) {
         }
         return null
     }
+
+    /**
+     * The whole autoplay policy: next series part, the site's up-next, the newest unplayed item,
+     * and when nothing new is left, a rerun of what was watched longest ago. Never repeats
+     * anything in [sessionSeen] (what this session already played).
+     */
+    @Throws(Exception::class)
+    suspend fun nextFor(item: FeedItem, history: app.frontstv.History, sessionSeen: Set<String>): FeedItem? =
+        runCatching { next(item) { id -> id == item.id || id in sessionSeen || history.isFinished(id) } }.getOrNull()
+            ?: history.oldestFinished(item.type) { id -> id == item.id || id in sessionSeen }
 
     private suspend fun upNext(item: FeedItem, skip: (String) -> Boolean): FeedItem? {
         val h = runCatching { page("/videos/${item.slug}/") }.getOrNull() ?: return null
