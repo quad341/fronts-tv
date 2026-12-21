@@ -260,11 +260,11 @@ class Reader(private val ctx: Context) {
         val end = u.text.trimEnd('"', '”', '’', '\'', ')', ']', ' ').lastOrNull()
         return when {
             kind == Para.Kind.TITLE -> 1.0f
-            u.endsPara && (kind == Para.Kind.HEADING) -> 0.75f
-            u.endsPara -> 0.6f
-            Regex("""(…|\.\s?\.\s?\.)[\s"”’')\]]*$""").containsMatchIn(u.text) -> 0.55f // trailing off
-            end == '?' || end == '!' -> 0.38f
-            end == '.' || end == '…' -> 0.3f
+            u.endsPara && (kind == Para.Kind.HEADING) -> 0.85f
+            u.endsPara -> 0.7f
+            Regex("""(…|\.\s?\.\s?\.)[\s"”’')\]]*$""").containsMatchIn(u.text) -> 0.65f // trailing off
+            end == '?' || end == '!' -> 0.5f
+            end == '.' || end == '…' -> 0.42f
             else -> 0.12f // clause break inside a long sentence
         }
     }
