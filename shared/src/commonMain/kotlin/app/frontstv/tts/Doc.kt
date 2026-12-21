@@ -112,7 +112,7 @@ object Md {
     }
 
     /** Text as it should be spoken (not displayed). */
-    fun speakable(s: String) = s
+    fun speakable(s: String) = Numbers.normalize(s)
         // ellipses: drop editorial omissions "[…]", normalise "..." / ". . .", then
         // leading -> nothing, trailing -> full stop (the reader adds a longer pause), mid -> comma pause
         .replace(Regex("""\.\s?\.\s?\."""), "…")
