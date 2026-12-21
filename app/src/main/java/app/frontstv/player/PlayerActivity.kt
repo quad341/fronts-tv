@@ -117,13 +117,14 @@ class PlayerActivity : ComponentActivity() {
                 p.playWhenReady = true
                 findNextInBackground()
                 trackProgress()
+                if (retryFor == item.id) status.visibility = View.GONE
                 if (night.visibility == View.VISIBLE) nightText.text = nightLabel()
             } catch (e: Session.NotSignedIn) {
                 fail("Sign in to watch. Press Back, then open Account.")
             } catch (e: HttpException) {
-                fail(if (e.code == 403) "This needs Fronts Insider." else "Couldn't start playback (${e.code}).")
+                if (e.code == 403) fail("This needs Fronts Insider.") else recover("Couldn't start playback (${e.code}).")
             } catch (t: Throwable) {
-                fail("Couldn't start playback: ${t.message}")
+                recover("Couldn't start playback: ${t.message}")
             }
         }
     }
@@ -152,7 +153,7 @@ class PlayerActivity : ComponentActivity() {
                     onEnded()
                 }
             }
-            override fun onPlayerError(error: PlaybackException) = fail("Playback error: ${error.errorCodeName}")
+            override fun onPlayerError(error: PlaybackException) = recover("Playback error: ${error.errorCodeName}")
         })
         player = p
         mediaSession = MediaSession.Builder(this, p).setId("fronts-player").build()
@@ -317,6 +318,29 @@ class PlayerActivity : ComponentActivity() {
     }
 
     // ------------------------------------------------------------------ views
+
+    /**
+     * Overnight-proof error handling: retry the same item from where it was (network blips,
+     * expired stream tokens), and after a few failures move on to the next item instead of stopping.
+     */
+    private var retries = 0
+    private var retryFor: String? = null
+    private fun recover(msg: String) {
+        if (retryFor != cur.id) { retryFor = cur.id; retries = 0 }
+        retries++
+        val pos = player?.currentPosition ?: 0L
+        if (pos > 0 && player?.duration ?: 0 > 0) history.progress(cur, pos, player!!.duration)
+        lifecycleScope.launch {
+            if (retries <= 4) {
+                status.text = "Connection trouble, retrying…"; status.visibility = View.VISIBLE
+                delay(5_000L * retries)
+                play(cur)
+            } else {
+                val n = next ?: runCatching { FrontsApp.instance.site.next(cur) { id -> id in seen || history.isFinished(id) } }.getOrNull()
+                if (n != null && autoplay) play(n) else fail(msg)
+            }
+        }
+    }
 
     private fun fail(msg: String) {
         spinner.visibility = View.GONE

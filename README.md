@@ -11,11 +11,18 @@ Not affiliated with Fronts. Requires your own Fronts account (Insider for member
 - Video/podcast playback (Mux HLS up to 1080p) with resume, captions, 10s/30s seek.
 - Read aloud: local Piper neural voice, sentence-by-sentence synthesis ahead of playback,
   karaoke-style highlight that follows the audio, paragraph skip, speed, stop.
+- Featured series hero (from the fronts.co homepage), series pages with ordered parts.
+- Overnight autoplay: next part of a series, else the site's "up next", else the newest unplayed
+  item — never repeats (local watch history), retries through network blips, and fades the picture
+  to black after 4 idle minutes (OLED-safe) while the audio carries on. Continue watching row.
+- Articles autoplay into the next unread article.
+- Optional LAN voice server (`server/`, Kokoro) — found automatically, falls back to the on-device voice.
 - Remote media keys (play/pause/stop/next/previous) control whatever is playing, also when
   the app is in the background. **Back always leaves the current screen.**
 - Sign in from a phone: scan the QR code, enter your email, paste the emailed link.
 
 ## Build
+Needs JDK 17–21 (`JAVA_HOME`) and the Android SDK.
 ```
 scripts/fetch-sherpa.sh     # sherpa-onnx AAR (TTS runtime)
 scripts/fetch-voices.sh     # Piper voices + espeak-ng data (~140 MB)
@@ -32,6 +39,18 @@ adb install -r app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk   # 32-bit 
 
 A first-party "device code" flow (TV shows a code, you approve it at fronts.co) would make this a
 one-step sign-in.
+
+## Voice server (optional)
+`server/fronts_tts_server.py` serves [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voices to
+TVs on your network (port 8790, advertised as `_fronts-tts._tcp`). Any reasonably modern PC does it
+~10× faster than real time on CPU.
+```
+python -m venv ~/fronts-tts/venv && ~/fronts-tts/venv/bin/pip install kokoro-onnx soundfile
+# put kokoro-v1.0.onnx + voices-v1.0.bin in ~/fronts-tts/models, then:
+cp server/fronts_tts_server.py ~/fronts-tts/ && cp server/fronts-tts.service ~/.config/systemd/user/
+systemctl --user enable --now fronts-tts
+```
+It has no authentication: run it only on a trusted home network.
 
 ## Voices and licenses
 - Runtime: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) 1.13.x, which bundles

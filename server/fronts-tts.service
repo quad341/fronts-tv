@@ -1,13 +1,14 @@
 # systemd --user unit for the Fronts TV voice server.
 # Install: cp fronts-tts.service ~/.config/systemd/user/ && systemctl --user enable --now fronts-tts
-# Paths below point at an existing kokoro-onnx venv + model; adjust for your machine.
+# Set VENV to a Python env with kokoro-onnx + onnxruntime, and MODELS to a directory holding
+# kokoro-v1.0.onnx and voices-v1.0.bin (from https://github.com/thewh1teagle/kokoro-onnx/releases).
 [Unit]
 Description=Fronts TV voice server (Kokoro TTS for the living-room TV)
 After=network-online.target
 
 [Service]
-Environment=VENV=%h/projects/tincan-iris/.venv-kokoro
-Environment=MODELS=%h/projects/tincan-iris/models/kokoro
+Environment=VENV=%h/fronts-tts/venv
+Environment=MODELS=%h/fronts-tts/models
 ExecStart=/bin/sh -c 'exec "$VENV/bin/python" %h/fronts-tts/fronts_tts_server.py --model "$MODELS/kokoro-v1.0.onnx" --voices "$MODELS/voices-v1.0.bin" --port 8790 --threads 8'
 Restart=on-failure
 RestartSec=5
