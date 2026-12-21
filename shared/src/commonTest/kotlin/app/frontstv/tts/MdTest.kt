@@ -1,7 +1,7 @@
 package app.frontstv.tts
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class MdTest {
     private fun sents(t: String) = Md.sentences(t).map { t.substring(it.first, it.last + 1) }

@@ -4,14 +4,15 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Log
-import app.frontstv.net.jsonBody
 import app.frontstv.net.jstr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
@@ -132,6 +133,8 @@ object Remote {
             if (!r.isSuccessful) null else json.decodeFromString<VoiceList>(r.body!!.string())
         }
     }.getOrNull()
+
+    private fun jsonBody(s: String) = s.toRequestBody("application/json".toMediaType())
 
     /** Voice ids look like "remote|<server url>|<voice id>". */
     fun voices(): List<Voice> = _servers.value.flatMap { s ->

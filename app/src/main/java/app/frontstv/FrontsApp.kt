@@ -11,14 +11,15 @@ class FrontsApp : Application() {
     lateinit var api: FrontsApi; private set
     lateinit var site: app.frontstv.net.Site; private set
     val reader by lazy { Reader(this) }
-    val history by lazy { History(this) }
+    val history by lazy { History(PrefsStore(this, "history")) }
 
     override fun onCreate() {
         super.onCreate()
         instance = this
-        session = Session(this)
-        api = FrontsApi(session)
-        site = app.frontstv.net.Site(api)
+        val http = app.frontstv.net.Http(userAgent = "FrontsTV/0.1 (Android TV; unofficial)")
+        session = Session(PrefsStore(this, "auth"), http)
+        api = FrontsApi(http, session)
+        site = app.frontstv.net.Site(api, http)
         // Unpack the shared espeak phoneme data off the main thread so the first "Listen" is quick.
         app.frontstv.tts.Remote.start(this)
         reader.onFinished = ::readNextArticle
@@ -33,7 +34,9 @@ class FrontsApp : Application() {
         history.finished(item)
         if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("autoplay", true)) return
         appScope.launch {
-            val next = runCatching { site.next(item) { id -> id == item.id || history.isFinished(id) } }.getOrNull() ?: return@launch
+            val next = runCatching { site.next(item) { id -> id == item.id || history.isFinished(id) } }.getOrNull()
+                ?: history.oldestFinished(item.type) { id -> id == item.id }
+                ?: return@launch
             val c = runCatching { api.content(next.slug) }.getOrNull() ?: return@launch
             val md = c.bodyMarkdown?.takeIf { it.isNotBlank() } ?: return@launch
             val doc = app.frontstv.tts.Md.toDoc(next.id, c.title, c.byline ?: c.authorName, c.imageUrl ?: next.imageUrl, md, next)

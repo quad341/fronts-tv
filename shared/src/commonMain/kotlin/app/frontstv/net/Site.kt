@@ -10,13 +10,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.Request
 
 /**
  * Bits of fronts.co that the mobile API doesn't expose (yet): the homepage's featured item,
  * series (ordered parts) and each video's "up next" list. Read from the public HTML.
  */
-class Site(private val api: FrontsApi) {
+class Site(private val api: FrontsApi, private val http: Http) {
 
     data class Featured(
         val title: String,
@@ -33,9 +32,9 @@ class Site(private val api: FrontsApi) {
     private val lock = Mutex()
 
     private suspend fun page(path: String): String {
-        val (code, body) = call(Request.Builder().url(SITE + path).header("Accept", "text/html").build())
-        if (code != 200) throw HttpException(code, path)
-        return body
+        val r = http.get(SITE + path, mapOf("Accept" to "text/html"))
+        if (r.code != 200) throw HttpException(r.code, path)
+        return r.body
     }
 
     /** "/videos/<slug>/" (or a full URL) -> a playable feed item, via the mobile content endpoint. */
@@ -140,7 +139,10 @@ class Site(private val api: FrontsApi) {
     private fun decode(s: String): String = Regex("""&(#x[0-9a-fA-F]+|#\d+|amp|quot|apos|lt|gt|nbsp);""").replace(s) { m ->
         when (val e = m.groupValues[1]) {
             "amp" -> "&"; "quot" -> "\""; "apos" -> "'"; "lt" -> "<"; "gt" -> ">"; "nbsp" -> " "
-            else -> if (e.startsWith("#x")) e.substring(2).toInt(16).toChar().toString() else e.substring(1).toInt().toChar().toString()
+            else -> (if (e.startsWith("#x")) e.substring(2).toInt(16) else e.substring(1).toInt()).let { cp ->
+                if (cp < 0x10000) cp.toChar().toString()
+                else charArrayOf(((cp - 0x10000) shr 10 or 0xD800).toChar(), ((cp - 0x10000) and 0x3FF or 0xDC00).toChar()).concatToString()
+            }
         }
     }
 

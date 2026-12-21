@@ -58,6 +58,7 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var upNextArt: ImageView
     private val history get() = FrontsApp.instance.history
     private var progressJob: Job? = null
+    private var grantExpires: Long? = null // stream token expiry (epoch ms)
     private lateinit var night: FrameLayout
     private lateinit var nightText: TextView
     private val nightHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -94,7 +95,7 @@ class PlayerActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ playback
 
-    private fun play(item: FeedItem) {
+    private fun play(item: FeedItem, resumeAt: Long? = null, startPlaying: Boolean = true) {
         cur = item
         seen += item.id
         next = null
@@ -106,15 +107,17 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val pb = FrontsApp.instance.api.playback(item.type, item.id)
+                grantExpires = pb.expires_at?.times(1000)
                 val url = pb.streamUrl() ?: throw IllegalStateException("Unknown stream format")
                 val p = player ?: newPlayer()
                 val mi = MediaItem.Builder().setUri(url).setMediaId(item.id)
                     .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
                 if (pb.isHls) mi.setMimeType(MimeTypes.APPLICATION_M3U8)
                 p.setMediaItem(mi.build())
-                history.resumeMs(item.id).takeIf { it > 15_000 }?.let { p.seekTo(it - 5_000) }
+                if (resumeAt != null) p.seekTo(resumeAt)
+                else history.resumeMs(item.id).takeIf { it > 15_000 }?.let { p.seekTo(it - 5_000) }
                 p.prepare()
-                p.playWhenReady = true
+                p.playWhenReady = startPlaying
                 findNextInBackground()
                 trackProgress()
                 if (retryFor == item.id) status.visibility = View.GONE
@@ -169,6 +172,8 @@ class PlayerActivity : ComponentActivity() {
             next = runCatching {
                 FrontsApp.instance.site.next(item) { id -> id in seen || history.isFinished(id) }
             }.getOrNull()
+                // Out of new things: rerun what was watched longest ago (never repeats within a session).
+                ?: history.oldestFinished(item.type) { id -> id in seen }
             android.util.Log.i("FrontsPlayer", "next after ${item.slug}: ${next?.slug}")
         }
     }
@@ -182,6 +187,13 @@ class PlayerActivity : ComponentActivity() {
                 delay(15_000)
                 val p = player ?: break
                 if (p.duration > 0 && p.isPlaying) history.progress(item, p.currentPosition, p.duration)
+                // Stream tokens last ~4h; renew 10 min early so a long pause or stall never hits expiry.
+                val exp = grantExpires
+                if (exp != null && exp - System.currentTimeMillis() < 10 * 60_000L) {
+                    if (p.duration > 0) history.progress(item, p.currentPosition, p.duration)
+                    play(item, resumeAt = p.currentPosition, startPlaying = p.playWhenReady)
+                    break
+                }
             }
         }
     }
