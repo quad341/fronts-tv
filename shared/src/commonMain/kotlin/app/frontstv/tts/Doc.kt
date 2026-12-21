@@ -115,8 +115,10 @@ object Md {
     fun speakable(s: String) = s
         // ellipses: drop editorial omissions "[…]", normalise "..." / ". . .", then
         // leading -> nothing, trailing -> full stop (the reader adds a longer pause), mid -> comma pause
-        .replace(Regex("""[\[(]\s*(…|\.\s?\.\s?\.)\s*[\])]"""), " ")
         .replace(Regex("""\.\s?\.\s?\."""), "…")
+        // Normalise first, then match "[…]" simply: Kotlin/Native's regex engine mis-handles an
+        // alternation followed by optional parts like (?:…|\.\s?\.\s?\.) (see RegexProbeTest).
+        .replace(Regex("""(?:\[|\()\s*…\s*(?:\]|\))"""), " ")
         .replace(Regex("""^[\s"“‘']*…\s*"""), "")
         .replace(Regex("""…(?=[\s"”’')\]]*$)"""), ".")
         .replace(Regex("""…\s+(?=["“‘(\[]?[A-Z])"""), ". ")

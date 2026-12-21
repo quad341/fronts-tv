@@ -23,7 +23,7 @@ jobs:
           key: tts-${{ hashFiles('scripts/fetch-*.sh') }}
       - run: scripts/fetch-sherpa.sh
       - run: scripts/fetch-voices.sh
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - run: ./gradlew --no-daemon :shared:jvmTest :shared:linuxX64Test testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: fronts-tv-apks

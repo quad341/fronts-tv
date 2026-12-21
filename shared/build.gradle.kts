@@ -11,6 +11,7 @@ val ktor = "3.0.3"
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } } // host tests on Linux
+    linuxX64() // Kotlin/Native tests on Linux: same stdlib (e.g. regex engine) as iOS/tvOS
 
     // Apple targets build only on macOS (CI); Gradle skips them elsewhere.
     listOf(iosArm64(), iosSimulatorArm64(), tvosArm64(), tvosSimulatorArm64()).forEach {
@@ -29,6 +30,7 @@ kotlin {
         androidMain.dependencies { implementation("io.ktor:ktor-client-okhttp:$ktor") }
         jvmMain.dependencies { implementation("io.ktor:ktor-client-okhttp:$ktor") }
         appleMain.dependencies { implementation("io.ktor:ktor-client-darwin:$ktor") }
+        linuxMain.dependencies { implementation("io.ktor:ktor-client-cio:$ktor") }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation("io.ktor:ktor-client-mock:$ktor")
