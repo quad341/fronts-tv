@@ -3,7 +3,7 @@
 # from the sherpa-onnx model releases into app/src/main/assets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-A=app/src/main/assets
+A=tts-piper/src/main/assets
 VOICES=(vits-piper-en_US-lessac-medium vits-piper-en_US-ryan-medium)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$A/voices"

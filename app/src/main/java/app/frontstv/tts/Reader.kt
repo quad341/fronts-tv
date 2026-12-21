@@ -179,7 +179,7 @@ class Reader(private val ctx: Context) {
             synchronized(cache) {
                 if (cacheDoc != doc.id + "@" + speed + "@" + engineVoice) { cache.clear(); cacheDoc = doc.id + "@" + speed + "@" + engineVoice }
             }
-            val producer = launch(synthCtx) {
+            val producer = launch(synthCtx) { try {
                 var e = eng
                 for (i in from until doc.utterances.size) {
                     if (!isActive) break
@@ -201,7 +201,14 @@ class Reader(private val ctx: Context) {
                     chunks.send(Chunk(i, pcm, e.sampleRate))
                 }
                 chunks.close()
-            }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                // Never let a voice failure crash the app: report it and stop cleanly.
+                Log.e("Reader", "synthesis failed", t)
+                _state.value = _state.value.copy(error = "Couldn't read aloud: ${t.message}", playing = false)
+                chunks.close()
+            } }
             withContext(audioCtx) {
                 var written = 0L
                 var t: AudioTrack? = null

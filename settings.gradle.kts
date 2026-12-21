@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "fronts-tv"
-include(":app", ":shared")
+include(":app", ":shared", ":tts-piper", ":sherpa-onnx")

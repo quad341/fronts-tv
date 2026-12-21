@@ -39,11 +39,6 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize"
             android:screenOrientation="landscape" />
 
-        <!-- Debug-only entry point for on-device voice benchmarks (adb am start). -->
-        <activity
-            android:name=".tts.BenchActivity"
-            android:exported="true" />
-
         <service
             android:name=".tts.ReaderService"
             android:exported="false"

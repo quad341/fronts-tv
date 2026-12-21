@@ -30,7 +30,14 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    androidResources { noCompress += listOf("onnx", "bin", "txt") }
+
+    // "system": Apache-2.0 only (device TTS + optional LAN voice server). Default.
+    // "piper":  bundles the :tts-piper neural voice (espeak-ng GPL-3.0, non-commercial voices).
+    flavorDimensions += "voice"
+    productFlavors {
+        create("system") { dimension = "voice"; isDefault = true }
+        create("piper") { dimension = "voice"; versionNameSuffix = "-piper" }
+    }
     // One APK per CPU type (the A95L is 32-bit ARM) plus a universal one for sharing.
     splits {
         abi {
@@ -65,7 +72,8 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 
     implementation(project(":shared"))
-    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
+    // Optional GPL-encumbered on-device neural voice; only the "piper" variant includes it.
+    "piperImplementation"(project(":tts-piper"))
 
     testImplementation("junit:junit:4.13.2")
 }

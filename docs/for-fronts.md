@@ -3,7 +3,7 @@
 Hi! I'm an Insider subscriber who wanted to watch Fronts on the living-room TV with a remote,
 and to have articles read aloud. This repository is the result: an unofficial Android TV app
 (plus a universal iPhone/iPad/Apple TV app sharing the same core), built against fronts.co's
-existing endpoints. It's GPL-3.0 and you're welcome to take any of it.
+existing endpoints. It's **Apache-2.0**: you're welcome to take any or all of it, commercially.
 
 ## What it does
 - Browse the feed with a remote: featured series, Latest, WarFronts, Insider, HomeFronts,
@@ -41,8 +41,10 @@ the device.
 Also nice: `/api/content-progress` access with the app token, so watch position syncs with the site.
 
 ## Notes
-- Voices: Piper (on-device) and Kokoro (optional LAN server); the on-device route needs espeak-ng,
-  which is GPL — fine for this project, worth knowing if you'd build on it.
+- Voices: the default build uses the device's own TTS (or a LAN Kokoro server); an optional
+  `piper` build bundles on-device neural voices, whose espeak-ng dependency is GPL — keep that
+  variant out of anything commercial. Server-side narration of every article (you already narrate
+  some) would sidestep on-device TTS entirely.
 - Measured on a Sony A95L (32-bit ARM): fp32 Piper voices run ~2× faster than real time; int8
   models are ~5× slower than fp32 on that CPU.
 

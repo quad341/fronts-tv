@@ -4,7 +4,7 @@ local.properties
 .idea/
 *.iml
 # fetched by scripts/fetch-voices.sh
-/app/src/main/assets/voices/
-/app/src/main/assets/espeak-ng-data/
+/tts-piper/src/main/assets/voices/
+/tts-piper/src/main/assets/espeak-ng-data/
 # fetched sherpa-onnx AAR (see README)
-/app/libs/*.aar
+/sherpa-onnx/*.aar

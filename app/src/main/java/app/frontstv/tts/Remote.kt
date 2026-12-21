@@ -138,7 +138,7 @@ object Remote {
 
     /** Voice ids look like "remote|<server url>|<voice id>". */
     fun voices(): List<Voice> = _servers.value.flatMap { s ->
-        s.voices.map { v -> Voice("remote|${s.url}|${v.id}", "${v.label} · ${s.name}", java.io.File(""), Voice.Kind.REMOTE) }
+        s.voices.map { v -> Voice("remote|${s.url}|${v.id}", "${v.label} · ${s.name}") }
     }
 
     fun engine(v: Voice): TtsEngine {
@@ -151,27 +151,10 @@ object Remote {
                     .build()
                 http.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw java.io.IOException("voice server ${r.code}")
-                    return wavToFloat(r.body!!.bytes())
+                    return wavToFloat(r.body!!.bytes()).first
                 }
             }
         }
     }
 
-    /** 16-bit mono PCM WAV -> floats (finds the data chunk rather than assuming a 44-byte header). */
-    private fun wavToFloat(b: ByteArray): FloatArray {
-        val bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
-        var p = 12
-        while (p + 8 <= b.size) {
-            val id = String(b, p, 4, Charsets.US_ASCII)
-            val len = bb.getInt(p + 4)
-            if (id == "data") {
-                val n = minOf(len, b.size - p - 8) / 2
-                val out = FloatArray(n)
-                for (i in 0 until n) out[i] = bb.getShort(p + 8 + i * 2) / 32768f
-                return out
-            }
-            p += 8 + len + (len and 1)
-        }
-        throw java.io.IOException("bad wav")
-    }
 }

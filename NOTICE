@@ -1,0 +1,11 @@
+Fronts TV (unofficial)
+Copyright 2026 the Fronts TV contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Not affiliated with or endorsed by Fronts. "Fronts" is a trademark of its respective owner.
+
+Optional component notice: the :tts-piper module, when included in a build (the "piper" product
+flavor), links sherpa-onnx's bundled espeak-ng (GPL-3.0) and ships Piper voice models whose
+training data is licensed for non-commercial use only. Binaries built with it are subject to those
+terms. The default "system" flavor, the shared core and the Apple apps include none of it.

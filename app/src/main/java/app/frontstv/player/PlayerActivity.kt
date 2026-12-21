@@ -211,7 +211,8 @@ class PlayerActivity : ComponentActivity() {
         upNextTitle.text = n.title
         n.imageUrl?.let { upNextArt.load(it) }
         upNext.visibility = View.VISIBLE
-        view.hideController()
+        // The card replaces the controls; don't let them pop back up over it.
+        view.useController = false
         countdown?.cancel()
         countdown = lifecycleScope.launch {
             for (s in UP_NEXT_SECONDS downTo 1) {
@@ -225,6 +226,7 @@ class PlayerActivity : ComponentActivity() {
     private fun hideUpNext() {
         countdown?.cancel(); countdown = null
         if (::upNext.isInitialized) upNext.visibility = View.GONE
+        if (::view.isInitialized) view.useController = true
     }
 
     // ------------------------------------------------------------------ keys

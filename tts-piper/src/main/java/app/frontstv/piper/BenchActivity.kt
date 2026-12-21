@@ -1,4 +1,4 @@
-package app.frontstv.tts
+package app.frontstv.piper
 
 import android.app.Activity
 import android.os.Bundle
@@ -7,7 +7,7 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * Voice benchmark: `adb shell am start -n app.frontstv/.tts.BenchActivity`
+ * Voice benchmark: `adb shell am start -n app.frontstv/app.frontstv.piper.BenchActivity`
  * Times every voice found in assets or /sdcard/Android/data/app.frontstv/files/voices and logs
  * the real-time factor (synthesis time / audio duration; below 1.0 means faster than speech).
  * Results go to logcat tag "TtsBench" and to bench.txt in the external files dir.
@@ -23,10 +23,10 @@ class BenchActivity : Activity() {
             val lines = mutableListOf<String>()
             fun log(s: String) { Log.i("TtsBench", s); lines += s; runOnUiThread { tv.text = lines.joinToString("\n") } }
             log("cores=${Runtime.getRuntime().availableProcessors()} threads=$threads")
-            for (v in Voices.local(this).filter { only == null || it.id.contains(only) }) {
+            for (v in Piper.voices(this).filter { only == null || it.id.contains(only) }) {
                 try {
                     val t0 = System.nanoTime()
-                    val eng = Voices.open(this, v, threads)
+                    val eng = Piper.open(this, v, threads)
                     val load = (System.nanoTime() - t0) / 1e9
                     eng.synth("Warm up.", 1f)
                     var synth = 0.0; var audio = 0.0

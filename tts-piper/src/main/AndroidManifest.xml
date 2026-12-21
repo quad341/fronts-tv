@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Voice benchmark: adb shell am start -n app.frontstv/app.frontstv.piper.BenchActivity -->
+        <activity android:name="app.frontstv.piper.BenchActivity" android:exported="true" />
+    </application>
+</manifest>

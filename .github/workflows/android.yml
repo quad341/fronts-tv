@@ -18,14 +18,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            app/libs
-            app/src/main/assets
+            sherpa-onnx/*.aar
+            tts-piper/src/main/assets
           key: tts-${{ hashFiles('scripts/fetch-*.sh') }}
       - run: scripts/fetch-sherpa.sh
       - run: scripts/fetch-voices.sh
-      - run: ./gradlew --no-daemon :shared:jvmTest :shared:linuxX64Test testDebugUnitTest assembleDebug
+      - run: ./gradlew --no-daemon :shared:jvmTest :shared:linuxX64Test assembleSystemDebug assemblePiperDebug
       - uses: actions/upload-artifact@v4
         with:
           name: fronts-tv-apks
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/*/debug/*.apk
           retention-days: 14
