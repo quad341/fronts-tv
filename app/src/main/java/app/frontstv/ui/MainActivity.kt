@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -144,23 +148,34 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** OLED-safe black screen with a dim, slowly drifting title; audio keeps going underneath. */
+/** OLED-safe black screen with a dim title that glides somewhere new every 45 s (no fixed pixels). */
 @Composable
 private fun NightOverlay(title: String) {
-    val pos = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset(0.2f, 0.6f)) }
+    val target = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset(0.5f, 0.6f)) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(45_000)
-            pos.value = androidx.compose.ui.geometry.Offset(Math.random().toFloat() * 0.6f, Math.random().toFloat() * 0.85f)
+            target.value = androidx.compose.ui.geometry.Offset(Math.random().toFloat(), Math.random().toFloat())
         }
     }
+    val fx by androidx.compose.animation.core.animateFloatAsState(target.value.x, androidx.compose.animation.core.tween(6_000), label = "x")
+    val fy by androidx.compose.animation.core.animateFloatAsState(target.value.y, androidx.compose.animation.core.tween(6_000), label = "y")
+    var size by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        // fx/fy pick a spot within the free space, so the whole title always stays on screen
+        val freeW = maxWidth - with(density) { size.width.toDp() }
+        val freeH = maxHeight - with(density) { size.height.toDp() }
         androidx.tv.material3.Text(
             "Fronts  ·  Reading: $title",
             color = androidx.compose.ui.graphics.Color(0x55FFFFFF),
             fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
             maxLines = 1,
-            modifier = Modifier.offset(maxWidth * pos.value.x, maxHeight * pos.value.y),
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = maxWidth * 0.6f)
+                .onSizeChanged { size = it }
+                .offset(freeW.coerceAtLeast(0.dp) * fx, freeH.coerceAtLeast(0.dp) * fy),
         )
     }
 }
